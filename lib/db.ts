@@ -6,17 +6,19 @@ const pool = new Pool({
   database: process.env.PGDATABASE,
   user: process.env.PGUSER,
   password: process.env.PGPASSWORD,
-  ssl: false,
-  max: 10,
+  // SSL flexible: intenta con SSL pero acepta certificados self-signed
+  ssl: process.env.PGHOST !== "localhost"
+    ? { rejectUnauthorized: false }
+    : false,
+  max: 5,
   idleTimeoutMillis: 20000,
-  connectionTimeoutMillis: 10000,
+  connectionTimeoutMillis: 15000,
 })
 
 pool.on("error", (err) => {
   console.error("pg pool error:", err.message)
 })
 
-// Ejecuta una query con un reintento automático si la conexión estaba muerta
 export async function query(text: string, params?: unknown[]) {
   let client: PoolClient | null = null
   try {
@@ -25,7 +27,6 @@ export async function query(text: string, params?: unknown[]) {
     return result
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException).code
-    // Si es timeout o conexión rota, reintenta una vez con cliente nuevo
     if (code === "ETIMEDOUT" || code === "ECONNRESET" || code === "57P01") {
       if (client) { client.release(true); client = null }
       client = await pool.connect()
