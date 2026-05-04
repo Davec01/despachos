@@ -1,11 +1,11 @@
 import { Pool, PoolClient } from "pg"
 
 const pool = new Pool({
-  host: process.env.PGHOST,
-  port: Number(process.env.PGPORT),
-  database: process.env.PGDATABASE,
-  user: process.env.PGUSER,
-  password: process.env.PGPASSWORD,
+  host:     process.env.PGHOST     || "34.174.97.159",
+  port:     Number(process.env.PGPORT     || "5432"),
+  database: process.env.PGDATABASE || "arenera",
+  user:     process.env.PGUSER     || "arenera",
+  password: process.env.PGPASSWORD || "P@ssw0rd",
   ssl: false,
   max: 5,
   idleTimeoutMillis: 20000,
