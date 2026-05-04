@@ -11,7 +11,26 @@
       "Bash(New-Item -ItemType Directory -Force -Path \"c:\\\\Tools\\\\Collectif\\\\arenera\\\\Despacho\\\\app\\\\api\\\\visitantes\\\\[id]\")",
       "Bash(git init *)",
       "Bash(git remote *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git config *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(pnpm install *)",
+      "Bash(git commit -m 'fix: actualizar pnpm-lock.yaml con dependencias pg y @types/pg *)",
+      "Bash(git commit -m 'fix: agregar Dockerfile para Cloud Run y output standalone *)",
+      "PowerShell(New-Item -ItemType Directory -Force -Path \"c:\\\\Tools\\\\Collectif\\\\arenera\\\\Despacho\\\\app\\\\api\\\\health\")",
+      "Bash(git commit -m 'fix: health check endpoint y SSL flexible para Cloud Run *)",
+      "Bash(curl -s \"https://despachos-120049768418.europe-west1.run.app/api/health\")",
+      "Bash(curl -k -s \"https://despachos-120049768418.europe-west1.run.app/api/health\")",
+      "Bash(curl -i https://despachos-120049768418.europe-west1.run.app/api/visitantes)",
+      "Bash(curl -k -i https://despachos-120049768418.europe-west1.run.app/api/visitantes)",
+      "Bash(curl -k -i https://despachos-120049768418.europe-west1.run.app/api/visitantes/stats)",
+      "WebFetch(domain:despachos-120049768418.europe-west1.run.app)",
+      "Bash(curl -i https://despachos-120049768418.europe-west1.run.app/api/health)",
+      "Bash(curl -k -i https://despachos-120049768418.europe-west1.run.app/api/health)",
+      "Bash(git commit -m 'fix: deshabilitar SSL en conexion PostgreSQL *)",
+      "Bash(git commit -m 'fix: credenciales BD con fallback directo en codigo *)",
+      "Bash(git commit -m 'fix: responsive mobile - tarjeta, stats y formato hora *)"
     ]
   }
 }

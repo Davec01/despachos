@@ -73,171 +73,169 @@ export function TruckQueueCard({
 }: TruckQueueCardProps) {
   const hasDims = [alto, ancho, largo, muerto, capacidad].some(v => v != null)
   const config = statusConfig[status]
-  
+
   return (
-    <Card className={`transition-all duration-200 hover:shadow-md ${status === "loading" ? "ring-2 ring-primary" : ""}`}>
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-4">
-          {/* Position number */}
-          <div className="flex-shrink-0">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${
-              status === "loading" 
-                ? "bg-primary text-primary-foreground" 
-                : status === "dispatched"
-                ? "bg-secondary text-secondary-foreground"
-                : "bg-accent text-accent-foreground"
-            }`}>
-              {position}
-            </div>
+    <Card className={`transition-all duration-200 ${status === "loading" ? "ring-2 ring-primary" : ""}`}>
+      <CardContent className="p-3">
+
+        {/* ── Fila superior: número + placa + badges + menú ── */}
+        <div className="flex items-center gap-2 mb-2">
+          {/* Número de posición */}
+          <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-sm ${
+            status === "loading"
+              ? "bg-primary text-primary-foreground"
+              : status === "dispatched"
+              ? "bg-secondary text-secondary-foreground"
+              : "bg-accent text-accent-foreground"
+          }`}>
+            {position}
           </div>
-          
-          {/* Main info */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-3 mb-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <Truck className="h-4 w-4 text-muted-foreground" />
-                <span className="font-bold text-lg">{plateNumber}</span>
-              </div>
-              <Badge className={`${config.className} flex items-center gap-1`}>
-                {config.icon}
-                {config.label}
-              </Badge>
-              {tolva != null ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 ring-1 ring-amber-400/40">
-                  Tolva {tolva}
-                </span>
-              ) : status !== "dispatched" && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-destructive/10 text-destructive ring-1 ring-destructive/30">
-                  Sin tolva
-                </span>
-              )}
-            </div>
-            
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <User className="h-3.5 w-3.5" />
-                <span className="truncate">{driverName}</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                <span>Llegada: {arrivalTime}</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5" />
-                <span className="truncate">{destination}</span>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#a0642f]/10 text-[#a0642f]">
-                  {material}
-                </span>
-                {cantidad_m3 != null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-500/10 text-blue-600">
-                    <Package className="h-3 w-3" />
-                    {cantidad_m3} m³
-                  </span>
-                )}
-              </div>
-            </div>
 
-            {/* Selector de tolva */}
-            {status !== "dispatched" && onSetTolva && (
-              <div className="mt-2 pt-2 border-t border-border">
-                <p className="text-xs text-muted-foreground mb-1.5">Asignar tolva:</p>
-                <div className="border rounded-md overflow-hidden">
-                  <div className="grid grid-cols-4 text-xs font-semibold text-muted-foreground bg-muted/50 px-2 py-1">
-                    <span>N°</span>
-                    <span className="text-right">Vol.</span>
-                    <span className="text-center">Material</span>
-                    <span className="text-center">Emp.</span>
-                  </div>
-                  <div className="max-h-40 overflow-y-auto">
-                    {TOLVAS.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => onSetTolva(t.id)}
-                        className={`w-full grid grid-cols-4 items-center text-xs px-2 py-1 transition-colors text-left border-t border-border/40 ${
-                          tolva === t.id
-                            ? "bg-amber-500 text-white font-semibold"
-                            : "hover:bg-muted"
-                        }`}
-                      >
-                        <span className="font-bold">T{t.id}</span>
-                        <span className="text-right">{t.volumen}</span>
-                        <span className="text-center">{t.material || "—"}</span>
-                        <span className="text-center">
-                          <span className={`inline-flex px-1 rounded text-xs font-semibold ring-1 ${
-                            tolva === t.id
-                              ? "bg-white/20 text-white ring-white/30"
-                              : EMPRESA_COLORS[t.empresa]
-                          }`}>
-                            {t.empresa}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+          {/* Placa */}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Truck className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+            <span className="font-bold text-base">{plateNumber}</span>
+          </div>
 
-            {/* Dimensiones del vehículo */}
-            {hasDims && (
-              <div className="mt-2 pt-2 border-t border-border flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                {alto != null && (
-                  <span><span className="font-medium text-foreground">Alto:</span> {alto} m</span>
-                )}
-                {ancho != null && (
-                  <span><span className="font-medium text-foreground">Ancho:</span> {ancho} m</span>
-                )}
-                {largo != null && (
-                  <span><span className="font-medium text-foreground">Largo:</span> {largo} m</span>
-                )}
-                {muerto != null && (
-                  <span><span className="font-medium text-foreground">Muerto:</span> {muerto} m</span>
-                )}
-                {capacidad != null && (
-                  <span><span className="font-medium text-foreground">Capacidad:</span> {capacidad} m³</span>
-                )}
-              </div>
+          {/* Badges */}
+          <div className="flex items-center gap-1.5 flex-wrap flex-1">
+            <Badge className={`${config.className} flex items-center gap-1 text-xs`}>
+              {config.icon}
+              {config.label}
+            </Badge>
+            {tolva != null ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 ring-1 ring-amber-400/40">
+                T{tolva}
+              </span>
+            ) : status !== "dispatched" && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-destructive/10 text-destructive ring-1 ring-destructive/30">
+                Sin tolva
+              </span>
             )}
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-2">
+          {/* Menú */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem>Ver detalles</DropdownMenuItem>
+              <DropdownMenuItem>Editar información</DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive">Cancelar turno</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* ── Info del conductor y viaje ── */}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm mb-2 pl-10">
+          <div className="flex items-center gap-1.5 text-muted-foreground min-w-0">
+            <User className="h-3.5 w-3.5 flex-shrink-0" />
+            <span className="truncate">{driverName}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Clock className="h-3.5 w-3.5 flex-shrink-0" />
+            <span className="font-medium">{arrivalTime}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground min-w-0 col-span-2">
+            <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+            <span className="truncate">{destination}</span>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap col-span-2">
+            {material && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#a0642f]/10 text-[#a0642f]">
+                {material}
+              </span>
+            )}
+            {cantidad_m3 != null && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-500/10 text-blue-600">
+                <Package className="h-3 w-3" />
+                {cantidad_m3} m³
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* ── Dimensiones ── */}
+        {hasDims && (
+          <div className="pl-10 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground mb-2">
+            {alto     != null && <span><span className="font-medium text-foreground">Alto</span> {alto}m</span>}
+            {ancho    != null && <span><span className="font-medium text-foreground">Ancho</span> {ancho}m</span>}
+            {largo    != null && <span><span className="font-medium text-foreground">Largo</span> {largo}m</span>}
+            {muerto   != null && <span><span className="font-medium text-foreground">Muerto</span> {muerto}m</span>}
+            {capacidad!= null && <span><span className="font-medium text-foreground">Cap.</span> {capacidad}m³</span>}
+          </div>
+        )}
+
+        {/* ── Botón de acción ── */}
+        {(status === "waiting" || status === "loading") && (
+          <div className="pl-10 mb-2">
             {status === "waiting" && (
-              <Button 
-                size="sm" 
+              <Button
+                size="sm"
                 onClick={onStartLoading}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
               >
-                <Play className="h-4 w-4 mr-1" />
-                Cargar
+                <Play className="h-4 w-4 mr-1.5" />
+                Iniciar carga
               </Button>
             )}
             {status === "loading" && (
-              <Button 
-                size="sm" 
+              <Button
+                size="sm"
                 onClick={onDispatch}
-                className="bg-secondary hover:bg-secondary/90 text-secondary-foreground"
+                className="w-full bg-secondary hover:bg-secondary/90 text-secondary-foreground"
               >
-                <CheckCircle2 className="h-4 w-4 mr-1" />
+                <CheckCircle2 className="h-4 w-4 mr-1.5" />
                 Despachar
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>Ver detalles</DropdownMenuItem>
-                <DropdownMenuItem>Editar información</DropdownMenuItem>
-                <DropdownMenuItem className="text-destructive">Cancelar turno</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
-        </div>
+        )}
+
+        {/* ── Selector de tolva ── */}
+        {status !== "dispatched" && onSetTolva && (
+          <div className="pl-10 border-t border-border pt-2">
+            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Asignar tolva:</p>
+            <div className="border rounded-md overflow-hidden">
+              <div className="grid grid-cols-4 text-xs font-semibold text-muted-foreground bg-muted/60 px-2 py-1">
+                <span>N°</span>
+                <span>Vol.</span>
+                <span>Material</span>
+                <span>Emp.</span>
+              </div>
+              <div className="max-h-44 overflow-y-auto divide-y divide-border/40">
+                {TOLVAS.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => onSetTolva(t.id)}
+                    className={`w-full grid grid-cols-4 items-center text-xs px-2 py-1.5 transition-colors text-left ${
+                      tolva === t.id
+                        ? "bg-amber-500 text-white font-semibold"
+                        : "hover:bg-muted"
+                    }`}
+                  >
+                    <span className="font-bold">T{t.id}</span>
+                    <span>{t.volumen}</span>
+                    <span className="truncate pr-1">{t.material || "—"}</span>
+                    <span>
+                      <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-bold ring-1 ${
+                        tolva === t.id
+                          ? "bg-white/20 text-white ring-white/30"
+                          : EMPRESA_COLORS[t.empresa]
+                      }`}>
+                        {t.empresa}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
       </CardContent>
     </Card>
   )

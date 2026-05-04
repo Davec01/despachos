@@ -14,19 +14,19 @@ interface StatCardProps {
 function StatCard({ title, value, icon, description, accentColor }: StatCardProps) {
   return (
     <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-4">
-          <div 
-            className="p-3 rounded-lg" 
+      <CardContent className="p-3">
+        <div className="flex items-center gap-3">
+          <div
+            className="p-2 rounded-lg flex-shrink-0"
             style={{ backgroundColor: accentColor ? `${accentColor}20` : undefined }}
           >
             <div style={{ color: accentColor }}>{icon}</div>
           </div>
-          <div>
-            <p className="text-sm text-muted-foreground">{title}</p>
-            <p className="text-2xl font-bold">{value}</p>
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground leading-tight truncate">{title}</p>
+            <p className="text-xl font-bold leading-tight">{value}</p>
             {description && (
-              <p className="text-xs text-muted-foreground">{description}</p>
+              <p className="text-xs text-muted-foreground hidden sm:block">{description}</p>
             )}
           </div>
         </div>
@@ -44,32 +44,32 @@ interface DispatchStatsProps {
 
 export function DispatchStats({ totalWaiting, totalLoading, totalDispatched, avgWaitTime }: DispatchStatsProps) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
       <StatCard
         title="En Espera"
         value={totalWaiting}
-        icon={<Clock className="h-5 w-5" />}
+        icon={<Clock className="h-4 w-4" />}
         description="Volquetas en cola"
         accentColor="#0c3246"
       />
       <StatCard
         title="Cargando"
         value={totalLoading}
-        icon={<Truck className="h-5 w-5" />}
+        icon={<Truck className="h-4 w-4" />}
         description="En proceso"
         accentColor="#ff8000"
       />
       <StatCard
         title="Despachados"
         value={totalDispatched}
-        icon={<CheckCircle2 className="h-5 w-5" />}
+        icon={<CheckCircle2 className="h-4 w-4" />}
         description="Hoy"
         accentColor="#87b441"
       />
       <StatCard
-        title="Tiempo Promedio"
+        title="T. Promedio"
         value={avgWaitTime}
-        icon={<Timer className="h-5 w-5" />}
+        icon={<Timer className="h-4 w-4" />}
         description="De espera"
         accentColor="#a38c69"
       />

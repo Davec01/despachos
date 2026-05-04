@@ -2,14 +2,17 @@ import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
 
 function rowToTruck(row: Record<string, unknown>) {
-  const horaLlegada = (row.hora_entrada as string)
-    || (row.creado_en
-      ? new Date(row.creado_en as string).toLocaleTimeString("es-CO", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      : "--:--")
+  // Extrae solo HH:MM de cualquier formato de hora_entrada o creado_en
+  const rawEntrada = row.hora_entrada as string | null
+  let horaLlegada = "--:--"
+  if (rawEntrada) {
+    const m = rawEntrada.match(/(\d{1,2}):(\d{2})/)
+    horaLlegada = m ? `${m[1].padStart(2,"0")}:${m[2]}` : rawEntrada
+  } else if (row.creado_en) {
+    horaLlegada = new Date(row.creado_en as string).toLocaleTimeString("es-CO", {
+      hour: "2-digit", minute: "2-digit", hour12: false,
+    })
+  }
 
   let status: "waiting" | "loading" | "dispatched" = "waiting"
   if (row.hora_salida_despacho) status = "dispatched"
