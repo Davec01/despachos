@@ -6,10 +6,7 @@ const pool = new Pool({
   database: process.env.PGDATABASE,
   user: process.env.PGUSER,
   password: process.env.PGPASSWORD,
-  // SSL flexible: intenta con SSL pero acepta certificados self-signed
-  ssl: process.env.PGHOST !== "localhost"
-    ? { rejectUnauthorized: false }
-    : false,
+  ssl: false,
   max: 5,
   idleTimeoutMillis: 20000,
   connectionTimeoutMillis: 15000,
