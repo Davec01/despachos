@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Recurse -Name \"package.json\" -ErrorAction SilentlyContinue)",
+      "Bash(Select-Object -First 20)",
+      "Bash(node -e ' *)",
+      "Bash(npm install *)",
+      "Bash(mkdir -p \"c:\\\\Tools\\\\Collectif\\\\arenera\\\\Despacho\\\\app\\\\api\\\\visitantes\\\\[id]\")",
+      "Bash(New-Item -ItemType Directory -Force -Path \"c:\\\\Tools\\\\Collectif\\\\arenera\\\\Despacho\\\\app\\\\api\\\\visitantes\")",
+      "Bash(Out-Null)",
+      "Bash(New-Item -ItemType Directory -Force -Path \"c:\\\\Tools\\\\Collectif\\\\arenera\\\\Despacho\\\\app\\\\api\\\\visitantes\\\\[id]\")",
+      "Bash(git init *)",
+      "Bash(git remote *)",
+      "Bash(git add *)"
+    ]
+  }
+}

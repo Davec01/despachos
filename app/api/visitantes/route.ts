@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server"
+import { query } from "@/lib/db"
+
+function rowToTruck(row: Record<string, unknown>) {
+  const horaLlegada = (row.hora_entrada as string)
+    || (row.creado_en
+      ? new Date(row.creado_en as string).toLocaleTimeString("es-CO", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : "--:--")
+
+  let status: "waiting" | "loading" | "dispatched" = "waiting"
+  if (row.hora_salida_despacho) status = "dispatched"
+  else if (row.hora_entrada_despacho) status = "loading"
+
+  const num = (v: unknown) => (v != null ? Number(v) : null)
+
+  return {
+    id: String(row.id),
+    plateNumber: (row.placa as string) ?? "",
+    driverName: (row.nombre_completo as string) ?? "",
+    arrivalTime: horaLlegada,
+    destination: (row.municipio as string) ?? "",
+    material: (row.tipo_material as string) ?? "",
+    cantidad_m3: num(row.cantidad_m3),
+    tolva: num(row.tolva),
+    alto: num(row.alto),
+    ancho: num(row.ancho),
+    largo: num(row.largo),
+    muerto: num(row.muerto),
+    capacidad: num(row.capacidad),
+    status,
+  }
+}
+
+// GET /api/visitantes — registros del día actual
+export async function GET() {
+  try {
+    const result = await query(`
+      SELECT id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
+             alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
+             hora_entrada_despacho, hora_salida_despacho
+      FROM visitantes
+      WHERE creado_en >= NOW() - INTERVAL '24 hours'
+      ORDER BY creado_en ASC
+    `)
+    return NextResponse.json(result.rows.map(rowToTruck))
+  } catch (error) {
+    console.error("GET /api/visitantes error:", error)
+    return NextResponse.json({ error: "Error al consultar la base de datos" }, { status: 500 })
+  }
+}
+
+// POST /api/visitantes — registrar nueva volqueta
+export async function POST(request: Request) {
+  try {
+    const body = await request.json()
+    const { plateNumber, driverName, destination, material, cantidad_m3, tolva } = body
+
+    const result = await query(
+      `INSERT INTO visitantes (placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva, tipo_visitante)
+       VALUES ($1, $2, $3, $4, $5, $6, 'VOLQUETA')
+       RETURNING id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
+                 alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
+                 hora_entrada_despacho, hora_salida_despacho`,
+      [plateNumber, driverName, destination, material, cantidad_m3 ?? null, tolva ?? null]
+    )
+
+    return NextResponse.json(rowToTruck(result.rows[0]), { status: 201 })
+  } catch (error) {
+    console.error("POST /api/visitantes error:", error)
+    return NextResponse.json({ error: "Error al registrar la volqueta" }, { status: 500 })
+  }
+}
