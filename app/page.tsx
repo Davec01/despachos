@@ -7,7 +7,8 @@ import { TruckQueueCard, TruckStatus } from "@/components/truck-queue-card"
 import { RegisterTruckForm } from "@/components/register-truck-form"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
-import { Search, ListOrdered, Clock, CheckCircle2 } from "lucide-react"
+import { Search, ListOrdered, Clock, CheckCircle2, ShieldCheck } from "lucide-react"
+import { toast } from "sonner"
 
 interface Truck {
   id: string
@@ -31,6 +32,7 @@ export default function DispatchPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [loading, setLoading] = useState(true)
   const [avgWaitTime, setAvgWaitTime] = useState("-- min")
+  const [tolvaStock, setTolvaStock] = useState<Record<number, number>>({})
 
   const fetchStats = useCallback(async () => {
     try {
@@ -38,6 +40,17 @@ export default function DispatchPage() {
       if (!res.ok) return
       const data = await res.json()
       setAvgWaitTime(data.avgWaitTime)
+    } catch {
+      // mantiene el valor anterior si falla
+    }
+  }, [])
+
+  const fetchTolvaStock = useCallback(async () => {
+    try {
+      const res = await fetch("/api/tolvas")
+      if (!res.ok) return
+      const data = await res.json()
+      setTolvaStock(data.existencias ?? {})
     } catch {
       // mantiene el valor anterior si falla
     }
@@ -59,12 +72,14 @@ export default function DispatchPage() {
   useEffect(() => {
     fetchTrucks()
     fetchStats()
+    fetchTolvaStock()
     const interval = setInterval(() => {
       fetchTrucks()
       fetchStats()
+      fetchTolvaStock()
     }, 30000)
     return () => clearInterval(interval)
-  }, [fetchTrucks, fetchStats])
+  }, [fetchTrucks, fetchStats, fetchTolvaStock])
 
   const handleRegister = async (newTruck: Omit<Truck, "id" | "arrivalTime" | "status">) => {
     try {
@@ -104,12 +119,19 @@ export default function DispatchPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "start_loading" }),
       })
-      if (!res.ok) throw new Error("Error al actualizar")
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error ?? "Error al iniciar carga")
+        return
+      }
       setTrucks(prev =>
         prev.map(t => (t.id === id ? { ...t, status: "loading" as TruckStatus } : t))
       )
+      // Refleja el descuento de existencia hecho en el servidor
+      fetchTolvaStock()
     } catch (err) {
       console.error("Error actualizando estado:", err)
+      toast.error("Error al iniciar carga")
     }
   }
 
@@ -131,6 +153,22 @@ export default function DispatchPage() {
     }
   }
 
+  const handleEncarpado = async (id: string) => {
+    try {
+      const res = await fetch(`/api/visitantes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "encarpado" }),
+      })
+      if (!res.ok) throw new Error("Error al marcar encarpado")
+      setTrucks(prev =>
+        prev.map(t => (t.id === id ? { ...t, status: "encarpado" as TruckStatus } : t))
+      )
+    } catch (err) {
+      console.error("Error marcando encarpado:", err)
+    }
+  }
+
   const filteredTrucks = trucks.filter(truck =>
     truck.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
     truck.driverName.toLowerCase().includes(searchQuery.toLowerCase())
@@ -139,6 +177,7 @@ export default function DispatchPage() {
   const waitingTrucks = filteredTrucks.filter(t => t.status === "waiting")
   const loadingTrucks = filteredTrucks.filter(t => t.status === "loading")
   const dispatchedTrucks = filteredTrucks.filter(t => t.status === "dispatched")
+  const encarpadoTrucks = filteredTrucks.filter(t => t.status === "encarpado")
   const activeTrucks = [...loadingTrucks, ...waitingTrucks]
 
   const stats = {
@@ -167,7 +206,7 @@ export default function DispatchPage() {
               className="pl-9"
             />
           </div>
-          <RegisterTruckForm onRegister={handleRegister} />
+          <RegisterTruckForm onRegister={handleRegister} tolvaStock={tolvaStock} />
         </div>
 
         <Tabs defaultValue="queue" className="w-full">
@@ -191,6 +230,13 @@ export default function DispatchPage() {
               Despachados
               <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-secondary/10 text-secondary">
                 {dispatchedTrucks.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="encarpado" className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4" />
+              Encarpado
+              <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-emerald-600/10 text-emerald-600">
+                {encarpadoTrucks.length}
               </span>
             </TabsTrigger>
           </TabsList>
@@ -225,6 +271,7 @@ export default function DispatchPage() {
                     muerto={truck.muerto}
                     capacidad={truck.capacidad}
                     status={truck.status}
+                    tolvaStock={tolvaStock}
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
                     onStartLoading={() => handleStartLoading(truck.id)}
                     onDispatch={() => handleDispatch(truck.id)}
@@ -259,6 +306,7 @@ export default function DispatchPage() {
                     muerto={truck.muerto}
                     capacidad={truck.capacidad}
                     status={truck.status}
+                    tolvaStock={tolvaStock}
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
                     onStartLoading={() => handleStartLoading(truck.id)}
                     onDispatch={() => handleDispatch(truck.id)}
@@ -277,6 +325,38 @@ export default function DispatchPage() {
                 </div>
               ) : (
                 dispatchedTrucks.map((truck, index) => (
+                  <TruckQueueCard
+                    key={truck.id}
+                    position={index + 1}
+                    plateNumber={truck.plateNumber}
+                    driverName={truck.driverName}
+                    arrivalTime={truck.arrivalTime}
+                    destination={truck.destination}
+                    material={truck.material}
+                    cantidad_m3={truck.cantidad_m3}
+                    tolva={truck.tolva}
+                    alto={truck.alto}
+                    ancho={truck.ancho}
+                    largo={truck.largo}
+                    muerto={truck.muerto}
+                    capacidad={truck.capacidad}
+                    status={truck.status}
+                    onEncarpado={() => handleEncarpado(truck.id)}
+                  />
+                ))
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="encarpado" className="mt-0">
+            <div className="space-y-3">
+              {encarpadoTrucks.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <ShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p className="text-lg font-medium">No hay volquetas encarpadas hoy</p>
+                </div>
+              ) : (
+                encarpadoTrucks.map((truck, index) => (
                   <TruckQueueCard
                     key={truck.id}
                     position={index + 1}

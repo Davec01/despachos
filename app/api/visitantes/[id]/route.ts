@@ -21,6 +21,28 @@ export async function PATCH(
     }
 
     if (action === "start_loading") {
+      const truckRes = await query(
+        `SELECT tolva, cantidad_m3 FROM visitantes WHERE id = $1`,
+        [id]
+      )
+      const truck = truckRes.rows[0]
+      const truckTolva = truck?.tolva != null ? Number(truck.tolva) : null
+      const cantidad = truck?.cantidad_m3 != null ? Number(truck.cantidad_m3) : 0
+
+      if (truckTolva != null && Number.isInteger(truckTolva) && truckTolva >= 1 && truckTolva <= 19 && cantidad > 0) {
+        const col = `tolva_${truckTolva}`
+        const latestEstado = await query(
+          `SELECT id FROM estado_tolvas ORDER BY actualizado_en DESC NULLS LAST LIMIT 1`
+        )
+        const estadoId = latestEstado.rows[0]?.id
+        if (estadoId != null) {
+          await query(
+            `UPDATE estado_tolvas SET ${col} = ${col} - $1, actualizado_en = NOW() WHERE id = $2`,
+            [cantidad, estadoId]
+          )
+        }
+      }
+
       await query(
         `UPDATE visitantes SET hora_entrada_despacho = $1 WHERE id = $2`,
         [horaActual(), id]
@@ -34,6 +56,14 @@ export async function PATCH(
         [horaActual(), id]
       )
       return NextResponse.json({ id, status: "dispatched" })
+    }
+
+    if (action === "encarpado") {
+      await query(
+        `UPDATE visitantes SET hora_encarpado = $1 WHERE id = $2`,
+        [horaActual(), id]
+      )
+      return NextResponse.json({ id, status: "encarpado" })
     }
 
     return NextResponse.json({ error: "Acción no válida" }, { status: 400 })

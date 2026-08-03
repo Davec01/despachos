@@ -25,9 +25,10 @@ interface RegisterTruckFormProps {
     cantidad_m3: number | null
     tolva: number | null
   }) => void
+  tolvaStock?: Record<number, number>
 }
 
-export function RegisterTruckForm({ onRegister }: RegisterTruckFormProps) {
+export function RegisterTruckForm({ onRegister, tolvaStock }: RegisterTruckFormProps) {
   const [open, setOpen] = useState(false)
   const [plateNumber, setPlateNumber] = useState("")
   const [driverName, setDriverName] = useState("")
@@ -124,38 +125,45 @@ export function RegisterTruckForm({ onRegister }: RegisterTruckFormProps) {
               </Label>
               <div className="border rounded-md p-3">
                 {/* Cabecera de la tabla */}
-                <div className="grid grid-cols-4 text-xs font-semibold text-muted-foreground mb-2 px-1">
+                <div className="grid grid-cols-5 text-xs font-semibold text-muted-foreground mb-2 px-1">
                   <span>N° Tolva</span>
                   <span className="text-right">Volumen</span>
                   <span className="text-center">Material</span>
+                  <span className="text-center">Estado</span>
                   <span className="text-center">Empresa</span>
                 </div>
                 <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
-                  {TOLVAS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTolva(t.id)}
-                      className={`w-full grid grid-cols-4 items-center text-sm px-2 py-1.5 rounded transition-colors text-left ${
-                        tolva === t.id
-                          ? "bg-amber-500 text-white font-semibold"
-                          : "hover:bg-muted"
-                      }`}
-                    >
-                      <span className="font-bold">Tolva {t.id}</span>
-                      <span className="text-right">{t.volumen} m³</span>
-                      <span className="text-center">{t.material || "—"}</span>
-                      <span className="text-center">
-                        <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-semibold ring-1 ${
+                  {TOLVAS.map((t) => {
+                    const existencia = tolvaStock?.[t.id]
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTolva(t.id)}
+                        className={`w-full grid grid-cols-5 items-center text-sm px-2 py-1.5 rounded transition-colors text-left ${
                           tolva === t.id
-                            ? "bg-white/20 text-white ring-white/30"
-                            : EMPRESA_COLORS[t.empresa]
-                        }`}>
-                          {t.empresa}
+                            ? "bg-amber-500 text-white font-semibold"
+                            : "hover:bg-muted"
+                        }`}
+                      >
+                        <span className="font-bold">Tolva {t.id}</span>
+                        <span className="text-right">{t.volumen} m³</span>
+                        <span className="text-center">{t.material || "—"}</span>
+                        <span className={`text-center ${existencia === 0 && tolva !== t.id ? "text-destructive" : ""}`}>
+                          {existencia != null ? `${existencia} m³` : "—"}
                         </span>
-                      </span>
-                    </button>
-                  ))}
+                        <span className="text-center">
+                          <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-semibold ring-1 ${
+                            tolva === t.id
+                              ? "bg-white/20 text-white ring-white/30"
+                              : EMPRESA_COLORS[t.empresa]
+                          }`}>
+                            {t.empresa}
+                          </span>
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
               {!tolva && (
