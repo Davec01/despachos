@@ -1,5 +1,5 @@
 FROM node:22-alpine AS base
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.15.0
 
 # ── Instalar dependencias ──────────────────────────────────────────
 FROM base AS deps
