@@ -153,6 +153,22 @@ export default function DispatchPage() {
     }
   }
 
+  const handleStartEncarpado = async (id: string) => {
+    try {
+      const res = await fetch(`/api/visitantes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start_encarpado" }),
+      })
+      if (!res.ok) throw new Error("Error al iniciar encarpado")
+      setTrucks(prev =>
+        prev.map(t => (t.id === id ? { ...t, status: "encarpando" as TruckStatus } : t))
+      )
+    } catch (err) {
+      console.error("Error iniciando encarpado:", err)
+    }
+  }
+
   const handleEncarpado = async (id: string) => {
     try {
       const res = await fetch(`/api/visitantes/${id}`, {
@@ -177,8 +193,10 @@ export default function DispatchPage() {
   const waitingTrucks = filteredTrucks.filter(t => t.status === "waiting")
   const loadingTrucks = filteredTrucks.filter(t => t.status === "loading")
   const dispatchedTrucks = filteredTrucks.filter(t => t.status === "dispatched")
+  const encarpandoTrucks = filteredTrucks.filter(t => t.status === "encarpando")
   const encarpadoTrucks = filteredTrucks.filter(t => t.status === "encarpado")
   const activeTrucks = [...loadingTrucks, ...waitingTrucks]
+  const encarpadoTabTrucks = [...encarpandoTrucks, ...encarpadoTrucks]
 
   const stats = {
     totalWaiting: trucks.filter(t => t.status === "waiting").length,
@@ -236,7 +254,7 @@ export default function DispatchPage() {
               <ShieldCheck className="h-4 w-4" />
               Encarpado
               <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-emerald-600/10 text-emerald-600">
-                {encarpadoTrucks.length}
+                {encarpadoTabTrucks.length}
               </span>
             </TabsTrigger>
           </TabsList>
@@ -341,7 +359,7 @@ export default function DispatchPage() {
                     muerto={truck.muerto}
                     capacidad={truck.capacidad}
                     status={truck.status}
-                    onEncarpado={() => handleEncarpado(truck.id)}
+                    onStartEncarpado={() => handleStartEncarpado(truck.id)}
                   />
                 ))
               )}
@@ -350,13 +368,13 @@ export default function DispatchPage() {
 
           <TabsContent value="encarpado" className="mt-0">
             <div className="space-y-3">
-              {encarpadoTrucks.length === 0 ? (
+              {encarpadoTabTrucks.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <ShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p className="text-lg font-medium">No hay volquetas encarpadas hoy</p>
                 </div>
               ) : (
-                encarpadoTrucks.map((truck, index) => (
+                encarpadoTabTrucks.map((truck, index) => (
                   <TruckQueueCard
                     key={truck.id}
                     position={index + 1}
@@ -373,6 +391,7 @@ export default function DispatchPage() {
                     muerto={truck.muerto}
                     capacidad={truck.capacidad}
                     status={truck.status}
+                    onEncarpado={() => handleEncarpado(truck.id)}
                   />
                 ))
               )}

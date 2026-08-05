@@ -58,6 +58,14 @@ export async function PATCH(
       return NextResponse.json({ id, status: "dispatched" })
     }
 
+    if (action === "start_encarpado") {
+      await query(
+        `UPDATE visitantes SET hora_inicio_encarpado = $1 WHERE id = $2`,
+        [horaActual(), id]
+      )
+      return NextResponse.json({ id, status: "encarpando" })
+    }
+
     if (action === "encarpado") {
       await query(
         `UPDATE visitantes SET hora_encarpado = $1 WHERE id = $2`,

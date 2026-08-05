@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { TOLVAS, EMPRESA_COLORS } from "@/lib/tolvas"
 
-export type TruckStatus = "waiting" | "loading" | "dispatched" | "encarpado"
+export type TruckStatus = "waiting" | "loading" | "dispatched" | "encarpando" | "encarpado"
 
 interface TruckQueueCardProps {
   position: number
@@ -33,6 +33,7 @@ interface TruckQueueCardProps {
   onDispatch?: () => void
   onStartLoading?: () => void
   onSetTolva?: (tolva: number) => void
+  onStartEncarpado?: () => void
   onEncarpado?: () => void
 }
 
@@ -51,6 +52,11 @@ const statusConfig: Record<TruckStatus, { label: string; className: string; icon
     label: "Despachado",
     className: "bg-secondary text-secondary-foreground",
     icon: <CheckCircle2 className="h-3 w-3" />,
+  },
+  encarpando: {
+    label: "Encarpando",
+    className: "bg-amber-500 text-white",
+    icon: <ShieldCheck className="h-3 w-3" />,
   },
   encarpado: {
     label: "Encarpado",
@@ -78,6 +84,7 @@ export function TruckQueueCard({
   onDispatch,
   onStartLoading,
   onSetTolva,
+  onStartEncarpado,
   onEncarpado,
 }: TruckQueueCardProps) {
   const hasDims = [alto, ancho, largo, muerto, capacidad].some(v => v != null)
@@ -186,7 +193,7 @@ export function TruckQueueCard({
         )}
 
         {/* ── Botón de acción ── */}
-        {(status === "waiting" || status === "loading" || status === "dispatched") && (
+        {(status === "waiting" || status === "loading" || status === "dispatched" || status === "encarpando") && (
           <div className="pl-10 mb-2">
             {status === "waiting" && (
               <Button
@@ -195,7 +202,7 @@ export function TruckQueueCard({
                 className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Play className="h-4 w-4 mr-1.5" />
-                Iniciar carga
+                Iniciar Carga
               </Button>
             )}
             {status === "loading" && (
@@ -205,24 +212,34 @@ export function TruckQueueCard({
                 className="w-full bg-secondary hover:bg-secondary/90 text-secondary-foreground"
               >
                 <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                Despachar
+                Finalizar Carga
               </Button>
             )}
             {status === "dispatched" && (
+              <Button
+                size="sm"
+                onClick={onStartEncarpado}
+                className="w-full bg-amber-500 hover:bg-amber-500/90 text-white"
+              >
+                <ShieldCheck className="h-4 w-4 mr-1.5" />
+                Iniciar Encarpado
+              </Button>
+            )}
+            {status === "encarpando" && (
               <Button
                 size="sm"
                 onClick={onEncarpado}
                 className="w-full bg-emerald-600 hover:bg-emerald-600/90 text-white"
               >
                 <ShieldCheck className="h-4 w-4 mr-1.5" />
-                Encarpado
+                Finalizar Encarpado
               </Button>
             )}
           </div>
         )}
 
         {/* ── Selector de tolva ── */}
-        {status !== "dispatched" && status !== "encarpado" && onSetTolva && (
+        {(status === "waiting" || status === "loading") && onSetTolva && (
           <div className="pl-10 border-t border-border pt-2">
             <p className="text-xs text-muted-foreground mb-1.5 font-medium">Asignar tolva:</p>
             <div className="border rounded-md overflow-hidden">

@@ -14,8 +14,9 @@ function rowToTruck(row: Record<string, unknown>) {
     })
   }
 
-  let status: "waiting" | "loading" | "dispatched" | "encarpado" = "waiting"
+  let status: "waiting" | "loading" | "dispatched" | "encarpando" | "encarpado" = "waiting"
   if (row.hora_encarpado) status = "encarpado"
+  else if (row.hora_inicio_encarpado) status = "encarpando"
   else if (row.hora_salida_despacho) status = "dispatched"
   else if (row.hora_entrada_despacho) status = "loading"
 
@@ -45,7 +46,7 @@ export async function GET() {
     const result = await query(`
       SELECT id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
              alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
-             hora_entrada_despacho, hora_salida_despacho, hora_encarpado
+             hora_entrada_despacho, hora_salida_despacho, hora_inicio_encarpado, hora_encarpado
       FROM visitantes
       WHERE creado_en >= NOW() - INTERVAL '24 hours'
         AND tipo_material IS NOT NULL
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
        VALUES ($1, $2, $3, $4, $5, $6, 'VOLQUETA')
        RETURNING id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
                  alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
-                 hora_entrada_despacho, hora_salida_despacho, hora_encarpado`,
+                 hora_entrada_despacho, hora_salida_despacho, hora_inicio_encarpado, hora_encarpado`,
       [plateNumber, driverName, destination, material, cantidad_m3 ?? null, tolva ?? null]
     )
 
