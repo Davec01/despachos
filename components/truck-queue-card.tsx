@@ -1,9 +1,9 @@
 "use client"
 
 import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Clock, Truck, User, MapPin, CheckCircle2, Play, MoreVertical, Package, ShieldCheck } from "lucide-react"
+import { PlateTag, StagePill } from "@/components/truck-tags"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,34 +35,8 @@ interface TruckQueueCardProps {
   onSetTolva?: (tolva: number) => void
   onStartEncarpado?: () => void
   onEncarpado?: () => void
-}
-
-const statusConfig: Record<TruckStatus, { label: string; className: string; icon: React.ReactNode }> = {
-  waiting: {
-    label: "En espera",
-    className: "bg-muted text-muted-foreground",
-    icon: <Clock className="h-3 w-3" />,
-  },
-  loading: {
-    label: "Cargando",
-    className: "bg-primary text-primary-foreground",
-    icon: <Play className="h-3 w-3" />,
-  },
-  dispatched: {
-    label: "Despachado",
-    className: "bg-secondary text-secondary-foreground",
-    icon: <CheckCircle2 className="h-3 w-3" />,
-  },
-  encarpando: {
-    label: "Encarpando",
-    className: "bg-amber-500 text-white",
-    icon: <ShieldCheck className="h-3 w-3" />,
-  },
-  encarpado: {
-    label: "Encarpado",
-    className: "bg-emerald-600 text-white",
-    icon: <ShieldCheck className="h-3 w-3" />,
-  },
+  /** Solo muestra el estado: oculta botones de acción, selector de tolva y menú. */
+  readOnly?: boolean
 }
 
 export function TruckQueueCard({
@@ -86,9 +60,9 @@ export function TruckQueueCard({
   onSetTolva,
   onStartEncarpado,
   onEncarpado,
+  readOnly = false,
 }: TruckQueueCardProps) {
   const hasDims = [alto, ancho, largo, muerto, capacidad].some(v => v != null)
-  const config = statusConfig[status]
 
   // Solo tolvas cuyo material coincide con el material que trae la volqueta.
   // Si no hay material o ninguna tolva coincide, se muestran todas.
@@ -98,34 +72,27 @@ export function TruckQueueCard({
   const tolvasToShow = matchingTolvas.length > 0 ? matchingTolvas : TOLVAS
 
   return (
-    <Card className={`transition-all duration-200 ${status === "loading" ? "ring-2 ring-primary" : ""}`}>
-      <CardContent className="p-3">
+    <Card
+      className={`gap-0 overflow-hidden rounded-xl py-0 shadow-sm transition-shadow duration-200 hover:shadow-md ${status === "loading" ? "ring-1 ring-primary/50" : ""}`}
+    >
+      <CardContent className="p-3 sm:p-4">
 
         {/* ── Fila superior: número + placa + badges + menú ── */}
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex items-center gap-2.5 mb-2">
           {/* Número de posición */}
-          <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-sm ${
-            status === "loading"
-              ? "bg-primary text-primary-foreground"
-              : status === "dispatched"
-              ? "bg-secondary text-secondary-foreground"
-              : "bg-accent text-accent-foreground"
-          }`}>
+          <div className="w-8 h-8 rounded-md flex-shrink-0 flex items-center justify-center bg-muted/60 font-semibold text-sm tabular-nums text-foreground">
             {position}
           </div>
 
           {/* Placa */}
           <div className="flex items-center gap-1.5 min-w-0">
             <Truck className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-            <span className="font-bold text-base">{plateNumber}</span>
+            <PlateTag plate={plateNumber} />
           </div>
 
           {/* Badges */}
           <div className="flex items-center gap-1.5 flex-wrap flex-1">
-            <Badge className={`${config.className} flex items-center gap-1 text-xs`}>
-              {config.icon}
-              {config.label}
-            </Badge>
+            <StagePill status={status} />
             {tolva != null ? (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 ring-1 ring-amber-400/40">
                 T{tolva}
@@ -138,6 +105,7 @@ export function TruckQueueCard({
           </div>
 
           {/* Menú */}
+          {!readOnly && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0">
@@ -150,6 +118,7 @@ export function TruckQueueCard({
               <DropdownMenuItem className="text-destructive">Cancelar turno</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
 
         {/* ── Info del conductor y viaje ── */}
@@ -193,23 +162,31 @@ export function TruckQueueCard({
         )}
 
         {/* ── Botón de acción ── */}
-        {(status === "waiting" || status === "loading" || status === "dispatched" || status === "encarpando") && (
+        {!readOnly && (status === "waiting" || status === "loading" || status === "dispatched" || status === "encarpando") && (
           <div className="pl-10 mb-2">
             {status === "waiting" && (
-              <Button
-                size="sm"
-                onClick={onStartLoading}
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-              >
-                <Play className="h-4 w-4 mr-1.5" />
-                Iniciar Carga
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={onStartLoading}
+                  disabled={tolva == null}
+                  className="h-10 w-full bg-primary hover:bg-primary/90 font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  <Play className="h-4 w-4 mr-1.5" />
+                  Iniciar Carga
+                </Button>
+                {tolva == null && (
+                  <p className="mt-1.5 text-xs font-medium text-destructive">
+                    Seleccione una tolva abajo para poder iniciar la carga
+                  </p>
+                )}
+              </>
             )}
             {status === "loading" && (
               <Button
                 size="sm"
                 onClick={onDispatch}
-                className="w-full bg-secondary hover:bg-secondary/90 text-secondary-foreground"
+                className="h-10 w-full bg-secondary hover:bg-secondary/90 font-semibold text-secondary-foreground"
               >
                 <CheckCircle2 className="h-4 w-4 mr-1.5" />
                 Finalizar Carga
@@ -219,7 +196,7 @@ export function TruckQueueCard({
               <Button
                 size="sm"
                 onClick={onStartEncarpado}
-                className="w-full bg-amber-500 hover:bg-amber-500/90 text-white"
+                className="h-10 w-full bg-[#e0a32e] hover:bg-[#e0a32e]/90 font-semibold text-accent"
               >
                 <ShieldCheck className="h-4 w-4 mr-1.5" />
                 Iniciar Encarpado
@@ -229,7 +206,7 @@ export function TruckQueueCard({
               <Button
                 size="sm"
                 onClick={onEncarpado}
-                className="w-full bg-emerald-600 hover:bg-emerald-600/90 text-white"
+                className="h-10 w-full bg-accent hover:bg-accent/90 font-semibold text-accent-foreground"
               >
                 <ShieldCheck className="h-4 w-4 mr-1.5" />
                 Finalizar Encarpado
@@ -239,7 +216,7 @@ export function TruckQueueCard({
         )}
 
         {/* ── Selector de tolva ── */}
-        {(status === "waiting" || status === "loading") && onSetTolva && (
+        {!readOnly && (status === "waiting" || status === "loading") && onSetTolva && (
           <div className="pl-10 border-t border-border pt-2">
             <p className="text-xs text-muted-foreground mb-1.5 font-medium">Asignar tolva:</p>
             <div className="border rounded-md overflow-hidden">

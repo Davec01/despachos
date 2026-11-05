@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
+import { TOLVAS } from "@/lib/tolvas"
+
+function esTolvaValida(t: unknown): t is number {
+  return typeof t === "number" && TOLVAS.some(x => x.id === t)
+}
 
 function horaActual() {
   const now = new Date()
@@ -16,6 +21,9 @@ export async function PATCH(
     const { action, tolva } = body
 
     if (action === "set_tolva") {
+      if (!esTolvaValida(tolva)) {
+        return NextResponse.json({ error: "Tolva no válida" }, { status: 400 })
+      }
       await query(`UPDATE visitantes SET tolva = $1 WHERE id = $2`, [tolva, id])
       return NextResponse.json({ id, tolva })
     }
@@ -26,10 +34,21 @@ export async function PATCH(
         [id]
       )
       const truck = truckRes.rows[0]
-      const truckTolva = truck?.tolva != null ? Number(truck.tolva) : null
-      const cantidad = truck?.cantidad_m3 != null ? Number(truck.cantidad_m3) : 0
+      if (!truck) {
+        return NextResponse.json({ error: "Volqueta no encontrada" }, { status: 404 })
+      }
+      const truckTolva = truck.tolva != null ? Number(truck.tolva) : null
+      const cantidad = truck.cantidad_m3 != null ? Number(truck.cantidad_m3) : 0
 
-      if (truckTolva != null && Number.isInteger(truckTolva) && truckTolva >= 1 && truckTolva <= 19 && cantidad > 0) {
+      // Obligatorio: no se puede cargar sin una tolva asignada
+      if (!esTolvaValida(truckTolva)) {
+        return NextResponse.json(
+          { error: "Debe seleccionar una tolva antes de iniciar la carga" },
+          { status: 400 }
+        )
+      }
+
+      if (cantidad > 0) {
         const col = `tolva_${truckTolva}`
         const latestEstado = await query(
           `SELECT id FROM estado_tolvas ORDER BY actualizado_en DESC NULLS LAST LIMIT 1`

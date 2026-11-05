@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
+import { SOLO_HOY_SQL } from "@/lib/today"
+
+// Siempre leer de la base, nunca servir una respuesta en caché
+export const dynamic = "force-dynamic"
 
 function rowToTruck(row: Record<string, unknown>) {
   // Extrae solo HH:MM de cualquier formato de hora_entrada o creado_en
@@ -40,7 +44,7 @@ function rowToTruck(row: Record<string, unknown>) {
   }
 }
 
-// GET /api/visitantes — registros del día actual
+// GET /api/visitantes — registros de hoy (00:00 a 23:59, hora de Colombia)
 export async function GET() {
   try {
     const result = await query(`
@@ -48,7 +52,7 @@ export async function GET() {
              alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
              hora_entrada_despacho, hora_salida_despacho, hora_inicio_encarpado, hora_encarpado
       FROM visitantes
-      WHERE creado_en >= NOW() - INTERVAL '24 hours'
+      WHERE ${SOLO_HOY_SQL}
         AND tipo_material IS NOT NULL
         AND tipo_material <> ''
       ORDER BY creado_en ASC

@@ -9,7 +9,7 @@ const pool = new Pool({
   ssl: false,
   max: 5,
   idleTimeoutMillis: 20000,
-  connectionTimeoutMillis: 15000,
+  connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || "15000"),
 })
 
 pool.on("error", (err) => {

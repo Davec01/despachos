@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
+import { SOLO_HOY_SQL } from "@/lib/today"
+
+export const dynamic = "force-dynamic"
 
 function parseHora(str: string): number | null {
   if (!str) return null
@@ -20,7 +23,7 @@ function parseHora(str: string): number | null {
   return null
 }
 
-// GET /api/visitantes/stats — promedio basado en hora_entrada_despacho y hora_salida_despacho
+// GET /api/visitantes/stats — promedio de hoy basado en hora_entrada_despacho y hora_salida_despacho
 export async function GET() {
   try {
     const result = await query(`
@@ -28,6 +31,7 @@ export async function GET() {
       FROM visitantes
       WHERE hora_entrada_despacho IS NOT NULL
         AND hora_salida_despacho IS NOT NULL
+        AND ${SOLO_HOY_SQL}
       ORDER BY creado_en DESC
       LIMIT 5
     `)
