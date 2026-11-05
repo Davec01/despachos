@@ -243,11 +243,11 @@ export default function DispatchPage() {
   const loadingTrucks = filteredTrucks.filter(t => t.status === "loading")
   const dispatchedTrucks = filteredTrucks.filter(t => t.status === "dispatched")
   const encarpandoTrucks = filteredTrucks.filter(t => t.status === "encarpando")
-  const encarpadoTrucks = filteredTrucks.filter(t => t.status === "encarpado")
   // Carga: solo las que se están cargando.
-  // Encarpado: las ya cargadas (Iniciar Encarpado), las que se encarpan y las terminadas.
+  // Encarpado: solo las activas, ya cargadas (Iniciar Encarpado) y las que se encarpan.
+  // Las terminadas solo se ven en "Estado del proceso" (historial del día).
   const cargaTabTrucks = loadingTrucks
-  const encarpadoTabTrucks = [...dispatchedTrucks, ...encarpandoTrucks, ...encarpadoTrucks]
+  const encarpadoTabTrucks = [...dispatchedTrucks, ...encarpandoTrucks]
 
   // Tabla de proceso: en orden de llegada, filtrada por la etapa elegida
   const processRows = stageFilter
