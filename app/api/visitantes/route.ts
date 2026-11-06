@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { SOLO_HOY_SQL } from "@/lib/today"
+import { indexarEnElastic } from "@/lib/elastic"
+import { ahoraColombia } from "@/lib/hora-colombia"
 
 // Siempre leer de la base, nunca servir una respuesta en caché
 export const dynamic = "force-dynamic"
@@ -14,7 +16,7 @@ function rowToTruck(row: Record<string, unknown>) {
     horaLlegada = m ? `${m[1].padStart(2,"0")}:${m[2]}` : rawEntrada
   } else if (row.creado_en) {
     horaLlegada = new Date(row.creado_en as string).toLocaleTimeString("es-CO", {
-      hour: "2-digit", minute: "2-digit", hour12: false,
+      hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Bogota",
     })
   }
 
@@ -75,11 +77,34 @@ export async function POST(request: Request) {
        VALUES ($1, $2, $3, $4, $5, $6, 'VOLQUETA')
        RETURNING id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
                  alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
-                 hora_entrada_despacho, hora_salida_despacho, hora_inicio_encarpado, hora_encarpado`,
+                 hora_entrada_despacho, hora_salida_despacho, hora_inicio_encarpado, hora_encarpado,
+                 to_char(creado_en, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS creado_en_utc`,
       [plateNumber, driverName, destination, material, cantidad_m3 ?? null, tolva ?? null]
     )
 
-    return NextResponse.json(rowToTruck(result.rows[0]), { status: 201 })
+    const row = result.rows[0]
+
+    // Crea el documento en Elastic con el mismo id de la base
+    const num = (v: unknown) => (v != null ? Number(v) : null)
+    await indexarEnElastic(row.id, {
+      id: Number(row.id),
+      placa: row.placa,
+      nombre_completo: row.nombre_completo,
+      municipio: row.municipio,
+      tipo_visitante: "VOLQUETA",
+      tipo_material: row.tipo_material,
+      cantidad_m3: num(row.cantidad_m3),
+      tolva: num(row.tolva),
+      // creado_en se guarda en UTC sin zona; la base lo devuelve ya como ISO UTC
+      creado_en: row.creado_en_utc ?? null,
+      hora_entrada: ahoraColombia().iso,
+      hora_entrada_despacho: null,
+      hora_salida_despacho: null,
+      hora_inicio_encarpado: null,
+      hora_encarpado: null,
+    })
+
+    return NextResponse.json(rowToTruck(row), { status: 201 })
   } catch (error) {
     console.error("POST /api/visitantes error:", error)
     return NextResponse.json({ error: "Error al registrar la volqueta" }, { status: 500 })

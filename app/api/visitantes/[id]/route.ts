@@ -1,14 +1,28 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { TOLVAS } from "@/lib/tolvas"
+import { actualizarEnElastic } from "@/lib/elastic"
+import { ahoraColombia } from "@/lib/hora-colombia"
 
 function esTolvaValida(t: unknown): t is number {
   return typeof t === "number" && TOLVAS.some(x => x.id === t)
 }
 
-function horaActual() {
-  const now = new Date()
-  return `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`
+// Acciones que solo marcan la hora de una etapa del proceso
+const ETAPAS = {
+  dispatch:        { campo: "hora_salida_despacho",  status: "dispatched" },
+  start_encarpado: { campo: "hora_inicio_encarpado", status: "encarpando" },
+  encarpado:       { campo: "hora_encarpado",        status: "encarpado" },
+} as const
+
+/**
+ * Guarda la hora de la etapa en la base ("HH:MM", hora de Colombia) y la
+ * refleja en Elastic (fecha completa con zona, porque allí el campo es date).
+ */
+async function marcarEtapa(id: string, campo: string) {
+  const ahora = ahoraColombia()
+  await query(`UPDATE visitantes SET ${campo} = $1 WHERE id = $2`, [ahora.hhmm, id])
+  await actualizarEnElastic(id, { [campo]: ahora.iso })
 }
 
 export async function PATCH(
@@ -25,6 +39,7 @@ export async function PATCH(
         return NextResponse.json({ error: "Tolva no válida" }, { status: 400 })
       }
       await query(`UPDATE visitantes SET tolva = $1 WHERE id = $2`, [tolva, id])
+      await actualizarEnElastic(id, { tolva })
       return NextResponse.json({ id, tolva })
     }
 
@@ -62,35 +77,14 @@ export async function PATCH(
         }
       }
 
-      await query(
-        `UPDATE visitantes SET hora_entrada_despacho = $1 WHERE id = $2`,
-        [horaActual(), id]
-      )
+      await marcarEtapa(id, "hora_entrada_despacho")
       return NextResponse.json({ id, status: "loading" })
     }
 
-    if (action === "dispatch") {
-      await query(
-        `UPDATE visitantes SET hora_salida_despacho = $1 WHERE id = $2`,
-        [horaActual(), id]
-      )
-      return NextResponse.json({ id, status: "dispatched" })
-    }
-
-    if (action === "start_encarpado") {
-      await query(
-        `UPDATE visitantes SET hora_inicio_encarpado = $1 WHERE id = $2`,
-        [horaActual(), id]
-      )
-      return NextResponse.json({ id, status: "encarpando" })
-    }
-
-    if (action === "encarpado") {
-      await query(
-        `UPDATE visitantes SET hora_encarpado = $1 WHERE id = $2`,
-        [horaActual(), id]
-      )
-      return NextResponse.json({ id, status: "encarpado" })
+    if (typeof action === "string" && Object.hasOwn(ETAPAS, action)) {
+      const etapa = ETAPAS[action as keyof typeof ETAPAS]
+      await marcarEtapa(id, etapa.campo)
+      return NextResponse.json({ id, status: etapa.status })
     }
 
     return NextResponse.json({ error: "Acción no válida" }, { status: 400 })
