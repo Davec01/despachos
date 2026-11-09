@@ -1,6 +1,17 @@
 "use client"
 
+import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Clock, Truck, User, MapPin, CheckCircle2, Play, MoreVertical, Package, ShieldCheck } from "lucide-react"
 import { PlateTag, StagePill } from "@/components/truck-tags"
@@ -35,6 +46,8 @@ interface TruckQueueCardProps {
   onSetTolva?: (tolva: number) => void
   onStartEncarpado?: () => void
   onEncarpado?: () => void
+  /** Cancela el turno: la volqueta sale del despacho (el registro se conserva en la base). */
+  onCancel?: () => void
   /** Solo muestra el estado: oculta botones de acción, selector de tolva y menú. */
   readOnly?: boolean
 }
@@ -60,8 +73,10 @@ export function TruckQueueCard({
   onSetTolva,
   onStartEncarpado,
   onEncarpado,
+  onCancel,
   readOnly = false,
 }: TruckQueueCardProps) {
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const hasDims = [alto, ancho, largo, muerto, capacidad].some(v => v != null)
 
   // Solo tolvas cuyo material coincide con el material que trae la volqueta.
@@ -115,11 +130,44 @@ export function TruckQueueCard({
             <DropdownMenuContent align="end">
               <DropdownMenuItem>Ver detalles</DropdownMenuItem>
               <DropdownMenuItem>Editar información</DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive">Cancelar turno</DropdownMenuItem>
+              {onCancel && (
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => setConfirmCancel(true)}
+                >
+                  Cancelar turno
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           )}
         </div>
+
+        {/* ── Confirmación de cancelar turno ── */}
+        {onCancel && (
+          <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Cancelar el turno de {plateNumber}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  La volqueta sale del despacho. El registro se conserva en la base de datos.
+                  {status !== "waiting" && tolva != null && (
+                    <> El material ya descontado de la tolva T{tolva} no se devuelve a las existencias.</>
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>No, volver</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={onCancel}
+                  className="bg-destructive text-white hover:bg-destructive/90"
+                >
+                  Sí, cancelar turno
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
 
         {/* ── Info del conductor y viaje ── */}
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm mb-2 pl-10">

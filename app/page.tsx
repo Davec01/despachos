@@ -234,6 +234,28 @@ export default function DispatchPage() {
     }
   }
 
+  // Cancelar turno: se quita del despacho; el registro queda en la base
+  const handleCancel = async (id: string) => {
+    const placa = trucks.find(t => t.id === id)?.plateNumber ?? ""
+    try {
+      const res = await fetch(`/api/visitantes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        toast.error(data?.error ?? "No se pudo cancelar el turno")
+        return
+      }
+      setTrucks(prev => prev.filter(t => t.id !== id))
+      toast.success(`Turno cancelado${placa ? `: ${placa}` : ""}`)
+    } catch (err) {
+      console.error("Error cancelando turno:", err)
+      toast.error("No se pudo cancelar el turno")
+    }
+  }
+
   const filteredTrucks = trucks.filter(truck =>
     truck.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
     truck.driverName.toLowerCase().includes(searchQuery.toLowerCase())
@@ -381,6 +403,7 @@ export default function DispatchPage() {
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
                     onStartLoading={() => handleStartLoading(truck.id)}
                     onDispatch={() => handleDispatch(truck.id)}
+                    onCancel={() => handleCancel(truck.id)}
                   />
                 ))
               )}
@@ -415,6 +438,7 @@ export default function DispatchPage() {
                     tolvaStock={tolvaStock}
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
                     onDispatch={() => handleDispatch(truck.id)}
+                    onCancel={() => handleCancel(truck.id)}
                   />
                 ))
               )}
@@ -448,6 +472,7 @@ export default function DispatchPage() {
                     status={truck.status}
                     onStartEncarpado={() => handleStartEncarpado(truck.id)}
                     onEncarpado={() => handleEncarpado(truck.id)}
+                    onCancel={() => handleCancel(truck.id)}
                   />
                 ))
               )}

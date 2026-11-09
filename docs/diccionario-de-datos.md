@@ -26,6 +26,7 @@ El estado de una volqueta **no se guarda en un campo propio**: se deduce de qué
 | 3 | `dispatched` | Cargado | `hora_salida_despacho` llena | **Iniciar Encarpado** | Encarpado |
 | 4 | `encarpando` | Encarpando | `hora_inicio_encarpado` llena | **Finalizar Encarpado** | Encarpado |
 | 5 | `encarpado` | Despachado | `hora_encarpado` llena | — (proceso terminado) | Solo en Estado del proceso |
+| — | cancelado | — | `hora_cancelacion` llena | Se marca con **Cancelar turno** en cualquier paso antes del 5 | No aparece en el despacho |
 
 - **Despachados hoy** = volquetas en el paso 5.
 - La app solo muestra registros **de hoy** (00:00 a 23:59, hora de Colombia) y **con `tipo_material`**: los ingresos sin material (personas, visitantes) no son volquetas para despacho.
@@ -96,6 +97,7 @@ Columna **App** = qué hace esta app con el campo: **Lee** (lo muestra o lo usa)
 | `hora_encarpado` | texto | `HH:MM`, hora de Colombia | **Fin de encarpado**: la volqueta queda despachada (botón Finalizar Encarpado). Paso 5. | Escribe |
 | `hora_salida` | texto | `AAAA-MM-DD HH:MM:SS` | Salida de portería. La escribe el formulario de portería. | — |
 | `salida_automatica` | boolean | — | Indica que la salida se registró automáticamente. Por confirmar. | — |
+| `hora_cancelacion` | texto | `HH:MM`, hora de Colombia | Hora en que se **canceló el turno** desde el despacho (menú ⋮ → Cancelar turno). Si tiene valor, la volqueta ya no aparece en el despacho, pero el registro se conserva. No se puede cancelar una volqueta ya despachada. Columna agregada el 9 nov 2026. | Escribe |
 
 > Las cuatro horas de etapa guardan **solo `HH:MM`, sin fecha**. La fecha se toma del día del registro. Desde el commit `95671f5` se escriben siempre en hora de Colombia; antes, en Cloud Run, quedaban 5 horas adelantadas (los registros afectados se corrigieron en la base).
 
@@ -188,7 +190,7 @@ Otros endpoints:
 |---|---|
 | `GET /api/visitantes/stats` | `avgWaitTime`: promedio de minutos entre inicio y fin de carga de las últimas 5 volquetas de hoy. |
 | `GET /api/tolvas` | `existencias`: m³ por número de tolva, de la última fila (mayor `id`) de `estado_tolvas`. |
-| `PATCH /api/visitantes/:id` | Avanza el proceso. `action`: `set_tolva` (con `tolva`), `start_loading`, `dispatch`, `start_encarpado`, `encarpado`. |
+| `PATCH /api/visitantes/:id` | Avanza el proceso. `action`: `set_tolva` (con `tolva`), `start_loading`, `dispatch`, `start_encarpado`, `encarpado`, `cancel` (cancelar turno). |
 | `POST /api/visitantes` | Registra una volqueta desde despacho. |
 
 ---

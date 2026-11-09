@@ -35,6 +35,28 @@ export async function PATCH(
     const body = await request.json()
     const { action, tolva } = body
 
+    // Cancelar turno: sale del despacho pero el registro se conserva en la base
+    if (action === "cancel") {
+      const res = await query(
+        `SELECT hora_encarpado, hora_cancelacion FROM visitantes WHERE id = $1`,
+        [id]
+      )
+      const truck = res.rows[0]
+      if (!truck) {
+        return NextResponse.json({ error: "Volqueta no encontrada" }, { status: 404 })
+      }
+      if (truck.hora_encarpado) {
+        return NextResponse.json(
+          { error: "La volqueta ya fue despachada; no se puede cancelar el turno" },
+          { status: 400 }
+        )
+      }
+      if (!truck.hora_cancelacion) {
+        await marcarEtapa(id, "hora_cancelacion")
+      }
+      return NextResponse.json({ id, status: "cancelled" })
+    }
+
     if (action === "set_tolva") {
       if (!esTolvaValida(tolva)) {
         return NextResponse.json({ error: "Tolva no válida" }, { status: 400 })

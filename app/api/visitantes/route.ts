@@ -57,6 +57,7 @@ export async function GET() {
       WHERE ${SOLO_HOY_SQL}
         AND tipo_material IS NOT NULL
         AND tipo_material <> ''
+        AND hora_cancelacion IS NULL  -- turnos cancelados no se muestran (siguen en la base)
       ORDER BY creado_en ASC
     `)
     return NextResponse.json(result.rows.map(rowToTruck))

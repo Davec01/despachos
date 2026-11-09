@@ -32,6 +32,7 @@ export async function GET() {
       WHERE hora_entrada_despacho IS NOT NULL
         AND hora_salida_despacho IS NOT NULL
         AND ${SOLO_HOY_SQL}
+        AND hora_cancelacion IS NULL
       ORDER BY creado_en DESC
       LIMIT 5
     `)
