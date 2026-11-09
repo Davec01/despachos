@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { TOLVAS } from "@/lib/tolvas"
+import { descontarExistencia } from "@/lib/existencias"
 import { actualizarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
 
@@ -63,18 +64,9 @@ export async function PATCH(
         )
       }
 
+      // Descuenta el material de la tolva sobre la última fila de existencias
       if (cantidad > 0) {
-        const col = `tolva_${truckTolva}`
-        const latestEstado = await query(
-          `SELECT id FROM estado_tolvas ORDER BY actualizado_en DESC NULLS LAST LIMIT 1`
-        )
-        const estadoId = latestEstado.rows[0]?.id
-        if (estadoId != null) {
-          await query(
-            `UPDATE estado_tolvas SET ${col} = ${col} - $1, actualizado_en = NOW() WHERE id = $2`,
-            [cantidad, estadoId]
-          )
-        }
+        await descontarExistencia(truckTolva, cantidad)
       }
 
       await marcarEtapa(id, "hora_entrada_despacho")
