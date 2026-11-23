@@ -15,6 +15,17 @@ export interface ProcessRow {
   tolva: number | null
   arrivalTime: string
   status: TruckStatus
+  material2?: string | null
+  cantidad_m3_2?: number | null
+  tolva2?: number | null
+}
+
+/** Material 1 y, si existe, material 2 de una fila. */
+function materialesDe(r: ProcessRow) {
+  return [
+    { n: 1, material: r.material, cantidad: r.cantidad_m3, tolva: r.tolva },
+    ...(r.material2 ? [{ n: 2, material: r.material2, cantidad: r.cantidad_m3_2 ?? null, tolva: r.tolva2 ?? null }] : []),
+  ]
 }
 
 interface ProcessTableProps {
@@ -84,19 +95,29 @@ export function ProcessTable({ rows, filter, onClearFilter, loading }: ProcessTa
                       <div className="text-xs text-muted-foreground">{r.destination}</div>
                     </td>
                     <td className="px-3 py-3.5">
-                      <div>{r.material || "—"}</div>
-                      {r.cantidad_m3 != null && (
-                        <div className="text-xs tabular-nums text-muted-foreground">{r.cantidad_m3} m³</div>
-                      )}
+                      <div className="flex flex-col gap-1">
+                        {materialesDe(r).map(m => (
+                          <div key={m.n}>
+                            <div>{m.material || "—"}</div>
+                            {m.cantidad != null && (
+                              <div className="text-xs tabular-nums text-muted-foreground">{m.cantidad} m³</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </td>
                     <td className="px-3 py-3.5">
-                      {r.tolva != null ? (
-                        <span className="inline-block rounded bg-[#e9eef1] px-2 py-0.5 text-xs font-bold text-accent">
-                          T{r.tolva}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-destructive">Sin tolva</span>
-                      )}
+                      <div className="flex flex-col items-start gap-1">
+                        {materialesDe(r).map(m =>
+                          m.tolva != null ? (
+                            <span key={m.n} className="inline-block rounded bg-[#e9eef1] px-2 py-0.5 text-xs font-bold text-accent">
+                              T{m.tolva}
+                            </span>
+                          ) : (
+                            <span key={m.n} className="text-xs text-destructive">Sin tolva</span>
+                          )
+                        )}
+                      </div>
                     </td>
                     <td className="px-3 py-3.5 tabular-nums">{r.arrivalTime}</td>
                     <td className="px-3 py-3.5 pr-5">

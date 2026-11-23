@@ -26,11 +26,15 @@ function parseHora(str: string): number | null {
 // GET /api/visitantes/stats — promedio de hoy basado en hora_entrada_despacho y hora_salida_despacho
 export async function GET() {
   try {
+    // Con 2 materiales (en el orden que se hayan cargado), la carga va desde el
+    // primer inicio hasta el último fin; solo cuentan las que terminaron todo.
     const result = await query(`
-      SELECT hora_entrada_despacho, hora_salida_despacho
+      SELECT hora_entrada_despacho, hora_salida_despacho,
+             hora_entrada_despacho2, hora_salida_despacho2
       FROM visitantes
       WHERE hora_entrada_despacho IS NOT NULL
         AND hora_salida_despacho IS NOT NULL
+        AND (COALESCE(tipo_material2, '') = '' OR hora_salida_despacho2 IS NOT NULL)
         AND ${SOLO_HOY_SQL}
         AND hora_cancelacion IS NULL
       ORDER BY creado_en DESC
@@ -40,8 +44,10 @@ export async function GET() {
     const diffs: number[] = []
 
     for (const row of result.rows) {
-      const entrada = parseHora(row.hora_entrada_despacho)
-      const salida = parseHora(row.hora_salida_despacho)
+      const inicios = [row.hora_entrada_despacho, row.hora_entrada_despacho2].map(parseHora).filter((m): m is number => m != null)
+      const fines = [row.hora_salida_despacho, row.hora_salida_despacho2].map(parseHora).filter((m): m is number => m != null)
+      const entrada = inicios.length ? Math.min(...inicios) : null
+      const salida = fines.length ? Math.max(...fines) : null
       if (entrada == null || salida == null) continue
       let diff = salida - entrada
       if (diff < 0) diff += 24 * 60

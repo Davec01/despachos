@@ -29,6 +29,7 @@ El estado de una volqueta **no se guarda en un campo propio**: se deduce de qué
 | — | cancelado | — | `hora_cancelacion` llena | Se marca con **Cancelar turno** en cualquier paso antes del 5 | No aparece en el despacho |
 
 - **Despachados hoy** = volquetas en el paso 5.
+- **Volquetas con 2 materiales** (`tipo_material2` lleno): hacen dos cargas y siguen en el paso 2 hasta terminar ambas. En espera, el operador **toca el material que quiere cargar primero**; luego se carga el que falta. Cada carga exige la tolva de su material y descuenta su cantidad de esa tolva. Las horas son **por material, no por orden**: `hora_entrada_despacho`/`hora_salida_despacho` siempre son del material 1 (`tipo_material`) y `hora_entrada_despacho2`/`hora_salida_despacho2` del material 2, aunque este se haya cargado primero. El orden se deduce de cuál empezó antes. El servidor rechaza **Iniciar Encarpado** si falta una carga. Lógica en [`lib/visitante.ts`](../lib/visitante.ts).
 - La app solo muestra registros **de hoy** (00:00 a 23:59, hora de Colombia) y **con `tipo_material`**: los ingresos sin material (personas, visitantes) no son volquetas para despacho.
 
 ---
@@ -85,6 +86,9 @@ Columna **App** = qué hace esta app con el campo: **Lee** (lo muestra o lo usa)
 | `tipo_material` | texto | Material que viene a llevar. Valores vistos: `Arena pega`, `Arena revoque`, `Arena gruesa`, `Arena concreto alta resistencia`, `Arena concreto media resistencia`, `Recebo`, `Arenilla`. **Si está vacío, el registro no aparece en despacho.** También filtra qué tolvas se ofrecen. | Lee / Escribe al registrar |
 | `cantidad_m3` | numeric (m³) | Cantidad de material a cargar. Al **Iniciar Carga** se descuenta de la existencia de la tolva. | Lee / Escribe al registrar |
 | `tolva` | integer (1–19) | Tolva de la que se carga. **Obligatoria para Iniciar Carga**; el servidor rechaza números que no estén en el catálogo. | Lee / Escribe (asignar tolva) |
+| `tipo_material2` | texto | **Segundo material** (opcional). Si tiene valor, la volqueta hace 2 cargas. Lo llena el formulario de portería. | Lee |
+| `cantidad_m3_2` | numeric (m³) | Cantidad del segundo material. Al **Iniciar Carga 2** se descuenta de la existencia de `tolva2`. | Lee |
+| `tolva2` | integer | Tolva del segundo material. **Obligatoria para Iniciar Carga 2**. Columna agregada el 23 nov 2026. | Lee / Escribe (asignar tolva) |
 
 ### Horas
 
@@ -92,7 +96,9 @@ Columna **App** = qué hace esta app con el campo: **Lee** (lo muestra o lo usa)
 |---|---|---|---|---|
 | `hora_entrada` | texto | `AAAA-MM-DD HH:MM:SS`, hora de Colombia | Llegada a portería. La escribe el formulario de portería. Se muestra como "Llegada". | Lee |
 | `hora_entrada_despacho` | texto | `HH:MM`, hora de Colombia | **Inicio de carga** (botón Iniciar Carga). Paso 2. | Escribe |
-| `hora_salida_despacho` | texto | `HH:MM`, hora de Colombia | **Fin de carga** (botón Finalizar Carga). Paso 3. | Escribe |
+| `hora_salida_despacho` | texto | `HH:MM`, hora de Colombia | **Fin de carga del material 1** (botón Finalizar Carga). Con un solo material, aquí pasa al paso 3. | Escribe |
+| `hora_entrada_despacho2` | texto | `HH:MM`, hora de Colombia | **Inicio de carga del material 2** (`tipo_material2`), se cargue primero o segundo. Columna agregada el 23 nov 2026. | Escribe |
+| `hora_salida_despacho2` | texto | `HH:MM`, hora de Colombia | **Fin de carga del material 2**. Con 2 materiales, la volqueta pasa al paso 3 cuando ambos materiales tienen hora de fin. Columna agregada el 23 nov 2026. | Escribe |
 | `hora_inicio_encarpado` | texto | `HH:MM`, hora de Colombia | **Inicio de encarpado** (botón Iniciar Encarpado). Paso 4. | Escribe |
 | `hora_encarpado` | texto | `HH:MM`, hora de Colombia | **Fin de encarpado**: la volqueta queda despachada (botón Finalizar Encarpado). Paso 5. | Escribe |
 | `hora_salida` | texto | `AAAA-MM-DD HH:MM:SS` | Salida de portería. La escribe el formulario de portería. | — |
@@ -133,7 +139,7 @@ No está en la base; vive en el código.
 
 | Campo | Significado |
 |---|---|
-| `id` | Número de tolva (1–19). Corresponde a la columna `tolva_<id>` de `estado_tolvas` y al campo `visitantes.tolva`. |
+| `id` | Número de tolva (1–19). Corresponde a la columna `tolva_<id>` de `estado_tolvas` y a los campos `visitantes.tolva` y `visitantes.tolva2`. **La tolva 12 se retiró** (23 nov 2026): no aparece ni se puede asignar, pero su columna sigue en la tabla. |
 | `volumen` | Capacidad total de la tolva en m³. Se usa para la barra de llenado en "Existencias en tolvas". |
 | `material` | Material que guarda la tolva (`Revoque`, `Pega`, `Recebo`, `Gruesa` o vacío). El selector de tolva solo ofrece las que coinciden con el `tipo_material` de la volqueta; si ninguna coincide, ofrece todas. |
 | `empresa` | Empresa dueña de la tolva: `HV` (Hato Viejo) o `EC` (CAFETAL). |
@@ -190,7 +196,7 @@ Otros endpoints:
 |---|---|
 | `GET /api/visitantes/stats` | `avgWaitTime`: promedio de minutos entre inicio y fin de carga de las últimas 5 volquetas de hoy. |
 | `GET /api/tolvas` | `existencias`: m³ por número de tolva, de la última fila (mayor `id`) de `estado_tolvas`. |
-| `PATCH /api/visitantes/:id` | Avanza el proceso. `action`: `set_tolva` (con `tolva`), `start_loading`, `dispatch`, `start_encarpado`, `encarpado`, `cancel` (cancelar turno). |
+| `PATCH /api/visitantes/:id` | Avanza el proceso y devuelve la volqueta actualizada (`truck`). `action`: `set_tolva` / `set_tolva2` (con `tolva`), `start_loading` (con `material`: 1 o 2; en espera se usa el elegido y después el que falte), `dispatch` (finaliza la carga del material en curso), `start_encarpado`, `encarpado`, `cancel` (cancelar turno). Cada acción valida la etapa: no se puede saltar pasos ni repetirlos. |
 | `POST /api/visitantes` | Registra una volqueta desde despacho. |
 
 ---

@@ -9,7 +9,9 @@ import { TOLVAS } from "@/lib/tolvas"
  * horas en zonas distintas (UTC y Colombia) y eso elegía una fila vieja.
  */
 
-const COLUMNAS_TOLVA = TOLVAS.map(t => `tolva_${t.id}`)
+// Todas las columnas de la tabla (tolva_1 … tolva_19). Al agregar una fila se
+// copian todas, aunque alguna tolva ya no esté en el catálogo (ej. la 12).
+const COLUMNAS_TOLVA = Array.from({ length: 19 }, (_, i) => `tolva_${i + 1}`)
 
 // Clave fija del candado para que dos descuentos simultáneos no lean la misma fila
 const CANDADO_EXISTENCIAS = 82470301
@@ -35,7 +37,7 @@ export async function leerExistencias() {
  */
 export async function descontarExistencia(tolva: number, cantidad: number) {
   const col = `tolva_${tolva}`
-  if (!COLUMNAS_TOLVA.includes(col)) throw new Error(`Tolva no válida: ${tolva}`)
+  if (!TOLVAS.some(t => t.id === tolva)) throw new Error(`Tolva no válida: ${tolva}`)
 
   const seleccion = COLUMNAS_TOLVA.map(c => (c === col ? `${c} - $1` : c)).join(", ")
   const client = await pool.connect()

@@ -4,26 +4,41 @@ import { TOLVAS } from "@/lib/tolvas"
 import { descontarExistencia } from "@/lib/existencias"
 import { actualizarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
+import { COLUMNAS_DESPACHO, HORAS_MATERIAL, estadoProceso, filaACamion, tieneMaterial2 } from "@/lib/visitante"
 
 function esTolvaValida(t: unknown): t is number {
   return typeof t === "number" && TOLVAS.some(x => x.id === t)
 }
 
-// Acciones que solo marcan la hora de una etapa del proceso
-const ETAPAS = {
-  dispatch:        { campo: "hora_salida_despacho",  status: "dispatched" },
-  start_encarpado: { campo: "hora_inicio_encarpado", status: "encarpando" },
-  encarpado:       { campo: "hora_encarpado",        status: "encarpado" },
-} as const
+const error = (mensaje: string, status = 400) => NextResponse.json({ error: mensaje }, { status })
+
+async function leerFila(id: string) {
+  const res = await query(`SELECT ${COLUMNAS_DESPACHO} FROM visitantes WHERE id = $1`, [id])
+  return res.rows[0] as Record<string, unknown> | undefined
+}
 
 /**
- * Guarda la hora de la etapa en la base ("HH:MM", hora de Colombia) y la
- * refleja en Elastic (fecha completa con zona, porque allí el campo es date).
+ * Guarda la hora de una etapa ("HH:MM", hora de Colombia) solo si el campo
+ * está vacío, y la refleja en Elastic (allí el campo es fecha completa).
+ * Devuelve false si ya estaba marcada (por ejemplo, un doble clic).
  */
 async function marcarEtapa(id: string, campo: string) {
   const ahora = ahoraColombia()
-  await query(`UPDATE visitantes SET ${campo} = $1 WHERE id = $2`, [ahora.hhmm, id])
+  const res = await query(
+    `UPDATE visitantes SET ${campo} = $1
+     WHERE id = $2 AND (${campo} IS NULL OR ${campo} = '')
+     RETURNING id`,
+    [ahora.hhmm, id]
+  )
+  if (res.rowCount === 0) return false
   await actualizarEnElastic(id, { [campo]: ahora.iso })
+  return true
+}
+
+/** Responde con la volqueta actualizada para que la pantalla la refresque. */
+async function responderConCamion(id: string) {
+  const fila = await leerFila(id)
+  return NextResponse.json({ truck: fila ? filaACamion(fila) : null })
 }
 
 export async function PATCH(
@@ -35,75 +50,106 @@ export async function PATCH(
     const body = await request.json()
     const { action, tolva } = body
 
+    const fila = await leerFila(id)
+    if (!fila) return error("Volqueta no encontrada", 404)
+    const estado = estadoProceso(fila)
+
     // Cancelar turno: sale del despacho pero el registro se conserva en la base
     if (action === "cancel") {
-      const res = await query(
-        `SELECT hora_encarpado, hora_cancelacion FROM visitantes WHERE id = $1`,
-        [id]
-      )
-      const truck = res.rows[0]
-      if (!truck) {
-        return NextResponse.json({ error: "Volqueta no encontrada" }, { status: 404 })
+      if (estado.status === "encarpado") {
+        return error("La volqueta ya fue despachada; no se puede cancelar el turno")
       }
-      if (truck.hora_encarpado) {
-        return NextResponse.json(
-          { error: "La volqueta ya fue despachada; no se puede cancelar el turno" },
-          { status: 400 }
-        )
-      }
-      if (!truck.hora_cancelacion) {
-        await marcarEtapa(id, "hora_cancelacion")
-      }
+      await marcarEtapa(id, "hora_cancelacion")
       return NextResponse.json({ id, status: "cancelled" })
     }
 
+    if (fila.hora_cancelacion) return error("El turno de esta volqueta fue cancelado")
+
+    // Tolva del material 1
     if (action === "set_tolva") {
-      if (!esTolvaValida(tolva)) {
-        return NextResponse.json({ error: "Tolva no válida" }, { status: 400 })
-      }
+      if (!esTolvaValida(tolva)) return error("Tolva no válida")
       await query(`UPDATE visitantes SET tolva = $1 WHERE id = $2`, [tolva, id])
       await actualizarEnElastic(id, { tolva })
-      return NextResponse.json({ id, tolva })
+      return responderConCamion(id)
     }
 
-    if (action === "start_loading") {
-      const truckRes = await query(
-        `SELECT tolva, cantidad_m3 FROM visitantes WHERE id = $1`,
-        [id]
-      )
-      const truck = truckRes.rows[0]
-      if (!truck) {
-        return NextResponse.json({ error: "Volqueta no encontrada" }, { status: 404 })
-      }
-      const truckTolva = truck.tolva != null ? Number(truck.tolva) : null
-      const cantidad = truck.cantidad_m3 != null ? Number(truck.cantidad_m3) : 0
+    // Tolva del material 2
+    if (action === "set_tolva2") {
+      if (!tieneMaterial2(fila)) return error("Esta volqueta no tiene un segundo material")
+      if (!esTolvaValida(tolva)) return error("Tolva no válida")
+      await query(`UPDATE visitantes SET tolva2 = $1 WHERE id = $2`, [tolva, id])
+      await actualizarEnElastic(id, { tolva2: tolva })
+      return responderConCamion(id)
+    }
 
-      // Obligatorio: no se puede cargar sin una tolva asignada
-      if (!esTolvaValida(truckTolva)) {
-        return NextResponse.json(
-          { error: "Debe seleccionar una tolva antes de iniciar la carga" },
-          { status: 400 }
+    // Iniciar carga de un material. En espera, con 2 materiales, el operador
+    // elige cuál carga primero (body.material); luego sigue el que falte.
+    if (action === "start_loading") {
+      let material: 1 | 2
+      if (estado.status === "waiting") {
+        material = body.material === 2 ? 2 : 1
+        if (material === 2 && estado.totalCargas === 1) return error("Esta volqueta no tiene un segundo material")
+      } else if (estado.status === "loading" && estado.materialSiguiente) {
+        material = estado.materialSiguiente
+      } else {
+        return error("No hay una carga pendiente por iniciar")
+      }
+
+      const tolvaRaw = material === 2 ? fila.tolva2 : fila.tolva
+      const cantidadRaw = material === 2 ? fila.cantidad_m3_2 : fila.cantidad_m3
+      const nombre = String((material === 2 ? fila.tipo_material2 : fila.tipo_material) ?? "")
+
+      const tolvaCarga = tolvaRaw != null ? Number(tolvaRaw) : null
+      if (!esTolvaValida(tolvaCarga)) {
+        return error(
+          estado.totalCargas === 2
+            ? `Debe seleccionar la tolva de ${nombre || `el material ${material}`} antes de iniciar la carga`
+            : "Debe seleccionar una tolva antes de iniciar la carga"
         )
       }
 
-      // Descuenta el material de la tolva sobre la última fila de existencias
-      if (cantidad > 0) {
-        await descontarExistencia(truckTolva, cantidad)
+      // Marca primero (solo si estaba vacío) para que un doble clic no descuente dos veces
+      if (!(await marcarEtapa(id, HORAS_MATERIAL[material].entrada))) {
+        return error("La carga ya fue iniciada", 409)
       }
 
-      await marcarEtapa(id, "hora_entrada_despacho")
-      return NextResponse.json({ id, status: "loading" })
+      const cantidad = cantidadRaw != null ? Number(cantidadRaw) : 0
+      if (cantidad > 0) await descontarExistencia(tolvaCarga, cantidad)
+      return responderConCamion(id)
     }
 
-    if (typeof action === "string" && Object.hasOwn(ETAPAS, action)) {
-      const etapa = ETAPAS[action as keyof typeof ETAPAS]
-      await marcarEtapa(id, etapa.campo)
-      return NextResponse.json({ id, status: etapa.status })
+    // Finalizar la carga del material que está en curso
+    if (action === "dispatch") {
+      if (!estado.materialEnCurso) return error("No hay una carga en curso")
+      if (!(await marcarEtapa(id, HORAS_MATERIAL[estado.materialEnCurso].salida))) {
+        return error("La carga ya fue finalizada", 409)
+      }
+      return responderConCamion(id)
     }
 
-    return NextResponse.json({ error: "Acción no válida" }, { status: 400 })
-  } catch (error) {
-    console.error("PATCH /api/visitantes/[id] error:", error)
-    return NextResponse.json({ error: "Error al actualizar" }, { status: 500 })
+    // Iniciar encarpado: solo con todas las cargas terminadas
+    if (action === "start_encarpado") {
+      if (estado.status !== "dispatched") {
+        return error(
+          estado.totalCargas === 2 && estado.status === "loading"
+            ? "Debe completar las 2 cargas antes de iniciar el encarpado"
+            : "La volqueta no está lista para encarpar"
+        )
+      }
+      await marcarEtapa(id, "hora_inicio_encarpado")
+      return responderConCamion(id)
+    }
+
+    // Finalizar encarpado: la volqueta queda despachada
+    if (action === "encarpado") {
+      if (estado.status !== "encarpando") return error("El encarpado no se ha iniciado")
+      await marcarEtapa(id, "hora_encarpado")
+      return responderConCamion(id)
+    }
+
+    return error("Acción no válida")
+  } catch (err) {
+    console.error("PATCH /api/visitantes/[id] error:", err)
+    return error("Error al actualizar", 500)
   }
 }

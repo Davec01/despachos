@@ -6,7 +6,8 @@ import { ProcessPipeline } from "@/components/process-pipeline"
 import { ProcessTable } from "@/components/process-table"
 import { DaySummary } from "@/components/day-summary"
 import { STAGES } from "@/lib/stages"
-import { TruckQueueCard, TruckStatus } from "@/components/truck-queue-card"
+import { TruckQueueCard } from "@/components/truck-queue-card"
+import type { Camion, TruckStatus } from "@/lib/visitante"
 import { RegisterTruckForm } from "@/components/register-truck-form"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
@@ -21,21 +22,17 @@ const tabTriggerClass =
 const tabCountClass =
   "ml-0.5 min-w-5 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground group-data-[state=active]:bg-primary group-data-[state=active]:text-primary-foreground"
 
-interface Truck {
-  id: string
+/** Volqueta tal como la entrega la API (ver lib/visitante.ts) */
+type Truck = Camion
+
+/** Datos del formulario de registro */
+interface NuevaVolqueta {
   plateNumber: string
   driverName: string
-  arrivalTime: string
   destination: string
   material: string
   cantidad_m3: number | null
   tolva: number | null
-  alto: number | null
-  ancho: number | null
-  largo: number | null
-  muerto: number | null
-  capacidad: number | null
-  status: TruckStatus
 }
 
 export default function DispatchPage() {
@@ -51,6 +48,9 @@ export default function DispatchPage() {
   const [refreshing, setRefreshing] = useState(false)
   // IDs ya vistos, para avisar cuando entra una volqueta nueva
   const knownIds = useRef<Set<string> | null>(null)
+  // Sube con cada acción del usuario. Una consulta automática que empezó antes
+  // de una acción trae datos viejos y se descarta para no pisar lo elegido.
+  const versionLocal = useRef(0)
 
   const fetchStats = useCallback(async () => {
     try {
@@ -75,10 +75,14 @@ export default function DispatchPage() {
   }, [])
 
   const fetchTrucks = useCallback(async () => {
+    const version = versionLocal.current
     try {
       const res = await fetch("/api/visitantes", { cache: "no-store" })
       if (!res.ok) throw new Error("Error al cargar")
       const data: Truck[] = await res.json()
+
+      // Hubo una acción mientras llegaba la respuesta: datos viejos, se descartan
+      if (version !== versionLocal.current) return
 
       // Aviso de volquetas nuevas (no en la primera carga)
       if (knownIds.current) {
@@ -127,7 +131,7 @@ export default function DispatchPage() {
     }
   }, [refreshAll])
 
-  const handleRegister = async (newTruck: Omit<Truck, "id" | "arrivalTime" | "status">) => {
+  const handleRegister = async (newTruck: NuevaVolqueta) => {
     try {
       const res = await fetch("/api/visitantes", {
         method: "POST",
@@ -143,100 +147,75 @@ export default function DispatchPage() {
     }
   }
 
-  const handleSetTolva = async (id: string, tolva: number) => {
+  /**
+   * Ejecuta una acción del proceso en el servidor y reemplaza la volqueta con
+   * el estado que devuelve (el servidor decide si va en carga 1, carga 2, etc.).
+   */
+  const accion = async (
+    id: string,
+    body: Record<string, unknown>,
+    mensajeError: string
+  ): Promise<boolean> => {
+    versionLocal.current++
+    let ok = false
     try {
       const res = await fetch(`/api/visitantes/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "set_tolva", tolva }),
+        body: JSON.stringify(body),
       })
-      if (!res.ok) throw new Error("Error al asignar tolva")
-      setTrucks(prev =>
-        prev.map(t => (t.id === id ? { ...t, tolva } : t))
-      )
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast.error(data?.error ?? mensajeError)
+      } else {
+        if (data?.truck) {
+          setTrucks(prev => prev.map(t => (t.id === id ? data.truck : t)))
+        }
+        ok = true
+      }
     } catch (err) {
-      console.error("Error asignando tolva:", err)
-      toast.error("No se pudo asignar la tolva")
+      console.error(mensajeError, err)
+      toast.error(mensajeError)
+    } finally {
+      versionLocal.current++ // descarta consultas que empezaron durante la acción
     }
+    // Si falló, recarga para mostrar el estado real (y revertir lo marcado)
+    if (!ok) fetchTrucks()
+    return ok
   }
 
-  const handleStartLoading = async (id: string) => {
-    try {
-      const res = await fetch(`/api/visitantes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start_loading" }),
-      })
-      if (!res.ok) {
-        const data = await res.json().catch(() => null)
-        toast.error(data?.error ?? "Error al iniciar carga")
-        return
-      }
-      setTrucks(prev =>
-        prev.map(t => (t.id === id ? { ...t, status: "loading" as TruckStatus } : t))
-      )
-      // Refleja el descuento de existencia hecho en el servidor
-      fetchTolvaStock()
-    } catch (err) {
-      console.error("Error actualizando estado:", err)
-      toast.error("Error al iniciar carga")
-    }
+  // La tolva se marca en pantalla al instante; si el servidor la rechaza,
+  // `accion` muestra el error y recarga las volquetas para revertirla.
+  const handleSetTolva = (id: string, tolva: number) => {
+    setTrucks(prev => prev.map(t => (t.id === id ? { ...t, tolva } : t)))
+    return accion(id, { action: "set_tolva", tolva }, "No se pudo asignar la tolva")
+  }
+
+  const handleSetTolva2 = (id: string, tolva: number) => {
+    setTrucks(prev => prev.map(t => (t.id === id ? { ...t, tolva2: tolva } : t)))
+    return accion(id, { action: "set_tolva2", tolva }, "No se pudo asignar la tolva del material 2")
+  }
+
+  const handleStartLoading = async (id: string, material: 1 | 2) => {
+    // Refleja el descuento de existencia hecho en el servidor
+    if (await accion(id, { action: "start_loading", material }, "Error al iniciar carga")) fetchTolvaStock()
   }
 
   const handleDispatch = async (id: string) => {
-    try {
-      const res = await fetch(`/api/visitantes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "dispatch" }),
-      })
-      if (!res.ok) throw new Error("Error al despachar")
-      setTrucks(prev =>
-        prev.map(t => (t.id === id ? { ...t, status: "dispatched" as TruckStatus } : t))
-      )
-      // Recalcula el promedio al despachar
-      fetchStats()
-    } catch (err) {
-      console.error("Error despachando volqueta:", err)
-    }
+    // Recalcula el promedio al terminar una carga
+    if (await accion(id, { action: "dispatch" }, "Error al finalizar carga")) fetchStats()
   }
 
-  const handleStartEncarpado = async (id: string) => {
-    try {
-      const res = await fetch(`/api/visitantes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start_encarpado" }),
-      })
-      if (!res.ok) throw new Error("Error al iniciar encarpado")
-      setTrucks(prev =>
-        prev.map(t => (t.id === id ? { ...t, status: "encarpando" as TruckStatus } : t))
-      )
-    } catch (err) {
-      console.error("Error iniciando encarpado:", err)
-      toast.error("Error al iniciar encarpado")
-    }
-  }
+  const handleStartEncarpado = (id: string) =>
+    accion(id, { action: "start_encarpado" }, "Error al iniciar encarpado")
 
-  const handleEncarpado = async (id: string) => {
-    try {
-      const res = await fetch(`/api/visitantes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "encarpado" }),
-      })
-      if (!res.ok) throw new Error("Error al marcar encarpado")
-      setTrucks(prev =>
-        prev.map(t => (t.id === id ? { ...t, status: "encarpado" as TruckStatus } : t))
-      )
-    } catch (err) {
-      console.error("Error marcando encarpado:", err)
-    }
-  }
+  const handleEncarpado = (id: string) =>
+    accion(id, { action: "encarpado" }, "Error al finalizar encarpado")
 
   // Cancelar turno: se quita del despacho; el registro queda en la base
   const handleCancel = async (id: string) => {
     const placa = trucks.find(t => t.id === id)?.plateNumber ?? ""
+    versionLocal.current++
     try {
       const res = await fetch(`/api/visitantes/${id}`, {
         method: "PATCH",
@@ -248,6 +227,7 @@ export default function DispatchPage() {
         toast.error(data?.error ?? "No se pudo cancelar el turno")
         return
       }
+      versionLocal.current++ // que una consulta en curso no la vuelva a mostrar
       setTrucks(prev => prev.filter(t => t.id !== id))
       toast.success(`Turno cancelado${placa ? `: ${placa}` : ""}`)
     } catch (err) {
@@ -281,7 +261,10 @@ export default function DispatchPage() {
   ) as Record<TruckStatus, number>
 
   const dispatchedToday = trucks.filter(t => t.status === "encarpado")
-  const dispatchedM3 = dispatchedToday.reduce((sum, t) => sum + (t.cantidad_m3 ?? 0), 0)
+  const dispatchedM3 = dispatchedToday.reduce(
+    (sum, t) => sum + (t.cantidad_m3 ?? 0) + (t.cantidad_m3_2 ?? 0),
+    0
+  )
 
   // Clic en una etapa: abre "Estado del proceso" filtrado; otro clic quita el filtro
   const handleSelectStage = (status: TruckStatus) => {
@@ -386,23 +369,11 @@ export default function DispatchPage() {
                   <TruckQueueCard
                     key={truck.id}
                     position={index + 1}
-                    plateNumber={truck.plateNumber}
-                    driverName={truck.driverName}
-                    arrivalTime={truck.arrivalTime}
-                    destination={truck.destination}
-                    material={truck.material}
-                    cantidad_m3={truck.cantidad_m3}
-                    tolva={truck.tolva}
-                    alto={truck.alto}
-                    ancho={truck.ancho}
-                    largo={truck.largo}
-                    muerto={truck.muerto}
-                    capacidad={truck.capacidad}
-                    status={truck.status}
+                    truck={truck}
                     tolvaStock={tolvaStock}
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
-                    onStartLoading={() => handleStartLoading(truck.id)}
-                    onDispatch={() => handleDispatch(truck.id)}
+                    onSetTolva2={(t) => handleSetTolva2(truck.id, t)}
+                    onStartLoading={(m) => handleStartLoading(truck.id, m)}
                     onCancel={() => handleCancel(truck.id)}
                   />
                 ))
@@ -422,21 +393,11 @@ export default function DispatchPage() {
                   <TruckQueueCard
                     key={truck.id}
                     position={index + 1}
-                    plateNumber={truck.plateNumber}
-                    driverName={truck.driverName}
-                    arrivalTime={truck.arrivalTime}
-                    destination={truck.destination}
-                    material={truck.material}
-                    cantidad_m3={truck.cantidad_m3}
-                    tolva={truck.tolva}
-                    alto={truck.alto}
-                    ancho={truck.ancho}
-                    largo={truck.largo}
-                    muerto={truck.muerto}
-                    capacidad={truck.capacidad}
-                    status={truck.status}
+                    truck={truck}
                     tolvaStock={tolvaStock}
                     onSetTolva={(t) => handleSetTolva(truck.id, t)}
+                    onSetTolva2={(t) => handleSetTolva2(truck.id, t)}
+                    onStartLoading={(m) => handleStartLoading(truck.id, m)}
                     onDispatch={() => handleDispatch(truck.id)}
                     onCancel={() => handleCancel(truck.id)}
                   />
@@ -457,19 +418,7 @@ export default function DispatchPage() {
                   <TruckQueueCard
                     key={truck.id}
                     position={index + 1}
-                    plateNumber={truck.plateNumber}
-                    driverName={truck.driverName}
-                    arrivalTime={truck.arrivalTime}
-                    destination={truck.destination}
-                    material={truck.material}
-                    cantidad_m3={truck.cantidad_m3}
-                    tolva={truck.tolva}
-                    alto={truck.alto}
-                    ancho={truck.ancho}
-                    largo={truck.largo}
-                    muerto={truck.muerto}
-                    capacidad={truck.capacidad}
-                    status={truck.status}
+                    truck={truck}
                     onStartEncarpado={() => handleStartEncarpado(truck.id)}
                     onEncarpado={() => handleEncarpado(truck.id)}
                     onCancel={() => handleCancel(truck.id)}
