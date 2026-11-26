@@ -139,7 +139,7 @@ No está en la base; vive en el código.
 
 | Campo | Significado |
 |---|---|
-| `id` | Número de tolva (1–19). Corresponde a la columna `tolva_<id>` de `estado_tolvas` y a los campos `visitantes.tolva` y `visitantes.tolva2`. **La tolva 12 se retiró** (23 nov 2026): no aparece ni se puede asignar, pero su columna sigue en la tabla. |
+| `id` | Número de tolva (1–19). Corresponde a la columna `tolva_<id>` de `estado_tolvas` y a los campos `visitantes.tolva` y `visitantes.tolva2`. **La tolva 15 se retiró** (26 nov 2026): no aparece ni se puede asignar, pero su columna sigue en la tabla. La 12 se retiró el 23 nov y se volvió a habilitar el 26 nov. |
 | `volumen` | Capacidad total de la tolva en m³. Se usa para la barra de llenado en "Existencias en tolvas". |
 | `material` | Material que guarda la tolva (`Revoque`, `Pega`, `Recebo`, `Gruesa` o vacío). El selector de tolva solo ofrece las que coinciden con el `tipo_material` de la volqueta; si ninguna coincide, ofrece todas. |
 | `empresa` | Empresa dueña de la tolva: `HV` (Hato Viejo) o `EC` (CAFETAL). |

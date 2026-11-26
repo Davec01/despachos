@@ -10,7 +10,7 @@ import { TOLVAS } from "@/lib/tolvas"
  */
 
 // Todas las columnas de la tabla (tolva_1 … tolva_19). Al agregar una fila se
-// copian todas, aunque alguna tolva ya no esté en el catálogo (ej. la 12).
+// copian todas, aunque alguna tolva ya no esté en el catálogo (ej. la 15).
 const COLUMNAS_TOLVA = Array.from({ length: 19 }, (_, i) => `tolva_${i + 1}`)
 
 // Clave fija del candado para que dos descuentos simultáneos no lean la misma fila

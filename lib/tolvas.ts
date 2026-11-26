@@ -9,7 +9,8 @@ export interface Tolva {
  * Tolvas en uso. La tabla estado_tolvas tiene columnas tolva_1 … tolva_19;
  * una tolva que ya no existe se quita de aquí (deja de mostrarse y de poder
  * asignarse), pero su columna se conserva en la tabla.
- * La tolva 12 se retiró el 23 nov 2026.
+ * La tolva 15 se retiró el 26 nov 2026 (la 12 se había retirado el 23 nov
+ * y se volvió a habilitar el 26 nov).
  */
 export const TOLVAS: Tolva[] = [
   { id: 1,  volumen: 80.3,  material: "Revoque", empresa: "HV" },
@@ -23,9 +24,9 @@ export const TOLVAS: Tolva[] = [
   { id: 9,  volumen: 61,    material: "Pega",    empresa: "EC" },
   { id: 10, volumen: 176,   material: "Recebo",  empresa: "EC" },
   { id: 11, volumen: 49.8,  material: "Gruesa",  empresa: "EC" },
+  { id: 12, volumen: 109.4, material: "Revoque", empresa: "HV" },
   { id: 13, volumen: 102.3, material: "Pega",    empresa: "HV" },
   { id: 14, volumen: 121.3, material: "Revoque", empresa: "HV" },
-  { id: 15, volumen: 30.1,  material: "Gruesa",  empresa: "HV" },
   { id: 16, volumen: 37.4,  material: "Gruesa",  empresa: "HV" },
   { id: 17, volumen: 45,    material: "Gruesa",  empresa: "HV" },
   { id: 18, volumen: 88.8,  material: "",        empresa: "HV" },
