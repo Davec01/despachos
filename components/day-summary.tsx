@@ -1,6 +1,6 @@
 "use client"
 
-import { TOLVAS } from "@/lib/tolvas"
+import { TOLVAS_CON_NIVEL } from "@/lib/tolvas"
 
 interface DaySummaryProps {
   dispatchedCount: number
@@ -11,7 +11,7 @@ interface DaySummaryProps {
 }
 
 export function DaySummary({ dispatchedCount, dispatchedM3, avgWaitTime, inProcess, tolvaStock }: DaySummaryProps) {
-  const tolvas = TOLVAS
+  const tolvas = TOLVAS_CON_NIVEL
     .filter(t => tolvaStock[t.id] != null)
     .map(t => {
       const stock = tolvaStock[t.id]
@@ -53,7 +53,7 @@ export function DaySummary({ dispatchedCount, dispatchedM3, avgWaitTime, inProce
               <div key={t.id}>
                 <div className="mb-1.5 flex justify-between gap-2 text-[13px]">
                   <span>
-                    <strong>T{t.id}</strong>
+                    <strong>T{t.plano}</strong>
                     {t.material && <> · {t.material}</>}
                     <span className="ml-1 text-xs text-muted-foreground">{t.empresa}</span>
                   </span>

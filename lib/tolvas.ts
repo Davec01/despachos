@@ -1,37 +1,102 @@
+export type TipoTolva = "tolva" | "tanque"
+
 export interface Tolva {
+  /** id interno: visitantes.tolva/tolva2 y estado_tolvas.tolva_<id> (NO cambia). */
   id: number
-  volumen: number
+  /** N° del plano 02/12/26: lo que ve el operario. */
+  plano: number
+  tipo: TipoTolva
+  /** null = tanque (sin nivel). */
+  volumen: number | null
   material: string
   empresa: "HV" | "EC"
 }
 
 /**
- * Tolvas en uso. La tabla estado_tolvas tiene columnas tolva_1 … tolva_19;
- * una tolva que ya no existe se quita de aquí (deja de mostrarse y de poder
- * asignarse), pero su columna se conserva en la tabla.
- * La tolva 15 se retiró el 26 nov 2026 (la 12 se había retirado el 23 nov
- * y se volvió a habilitar el 26 nov).
+ * Catálogo del plano 02/12/26, ordenado por número de plano. Los ids 11 y 15
+ * están retirados (ver IDS_RETIRADOS); sus columnas siguen en estado_tolvas.
+ * El tanque (plano 19, id 21) no se despacha: está en el catálogo pero no es
+ * asignable.
  */
 export const TOLVAS: Tolva[] = [
-  { id: 1,  volumen: 80.3,  material: "Revoque", empresa: "HV" },
-  { id: 2,  volumen: 163.8, material: "Revoque", empresa: "HV" },
-  { id: 3,  volumen: 129.4, material: "Pega",    empresa: "EC" },
-  { id: 4,  volumen: 109.4, material: "Pega",    empresa: "EC" },
-  { id: 5,  volumen: 86.4,  material: "Revoque", empresa: "EC" },
-  { id: 6,  volumen: 96.7,  material: "Revoque", empresa: "EC" },
-  { id: 7,  volumen: 75,    material: "Revoque", empresa: "EC" },
-  { id: 8,  volumen: 97.5,  material: "Revoque", empresa: "EC" },
-  { id: 9,  volumen: 61,    material: "Pega",    empresa: "EC" },
-  { id: 10, volumen: 176,   material: "Recebo",  empresa: "EC" },
-  { id: 11, volumen: 49.8,  material: "Gruesa",  empresa: "EC" },
-  { id: 12, volumen: 109.4, material: "Revoque", empresa: "HV" },
-  { id: 13, volumen: 102.3, material: "Pega",    empresa: "HV" },
-  { id: 14, volumen: 121.3, material: "Revoque", empresa: "HV" },
-  { id: 16, volumen: 37.4,  material: "Gruesa",  empresa: "HV" },
-  { id: 17, volumen: 45,    material: "Gruesa",  empresa: "HV" },
-  { id: 18, volumen: 88.8,  material: "",        empresa: "HV" },
-  { id: 19, volumen: 86.9,  material: "",        empresa: "HV" },
+  { plano: 1,  id: 1,  tipo: "tolva",  volumen: 80.3,  material: "Revoque", empresa: "HV" },
+  { plano: 2,  id: 2,  tipo: "tolva",  volumen: 163.8, material: "Revoque", empresa: "HV" },
+  { plano: 3,  id: 3,  tipo: "tolva",  volumen: 129.4, material: "Pega",    empresa: "EC" },
+  { plano: 4,  id: 4,  tipo: "tolva",  volumen: 109.4, material: "Pega",    empresa: "EC" },
+  { plano: 5,  id: 10, tipo: "tolva",  volumen: 176,   material: "Recebo",  empresa: "EC" },
+  { plano: 6,  id: 9,  tipo: "tolva",  volumen: 61,    material: "Pega",    empresa: "EC" },
+  { plano: 7,  id: 8,  tipo: "tolva",  volumen: 97.5,  material: "Revoque", empresa: "EC" },
+  { plano: 8,  id: 7,  tipo: "tolva",  volumen: 75,    material: "Revoque", empresa: "EC" },
+  { plano: 9,  id: 6,  tipo: "tolva",  volumen: 96.7,  material: "Revoque", empresa: "EC" },
+  { plano: 10, id: 5,  tipo: "tolva",  volumen: 86.4,  material: "Revoque", empresa: "EC" },
+  { plano: 11, id: 16, tipo: "tolva",  volumen: 37.4,  material: "Gruesa",  empresa: "HV" },
+  { plano: 12, id: 17, tipo: "tolva",  volumen: 45,    material: "Gruesa",  empresa: "HV" },
+  { plano: 13, id: 14, tipo: "tolva",  volumen: 121.3, material: "Revoque", empresa: "HV" },
+  { plano: 14, id: 13, tipo: "tolva",  volumen: 102.3, material: "Pega",    empresa: "HV" },
+  { plano: 15, id: 12, tipo: "tolva",  volumen: 109.4, material: "Revoque", empresa: "HV" },
+  { plano: 16, id: 20, tipo: "tolva",  volumen: 75,    material: "Revoque", empresa: "HV" },
+  { plano: 17, id: 18, tipo: "tolva",  volumen: 88.8,  material: "Pega",    empresa: "HV" },
+  { plano: 18, id: 19, tipo: "tolva",  volumen: 86.9,  material: "Revoque", empresa: "HV" },
+  { plano: 19, id: 21, tipo: "tanque", volumen: null,  material: "Gruesa",  empresa: "HV" },
 ]
+
+export const IDS_RETIRADOS = [11, 15] as const
+
+export const byId: Record<number, Tolva> = Object.fromEntries(TOLVAS.map(t => [t.id, t]))
+export const byPlano: Record<number, Tolva> = Object.fromEntries(TOLVAS.map(t => [t.plano, t]))
+
+export const tieneNivel = (t: Tolva): t is Tolva & { volumen: number } => t.volumen != null
+
+/** Tolvas con nivel (18, sin el tanque), en orden de plano. */
+export const TOLVAS_CON_NIVEL = TOLVAS.filter(tieneNivel)
+
+/** Un id se puede asignar a un despacho si es una tolva con nivel (no 11, 15 ni 21). */
+export function esTolvaAsignable(id: unknown): id is number {
+  return typeof id === "number" && TOLVAS_CON_NIVEL.some(t => t.id === id)
+}
+
+/** Texto para pintar la tolva guardada por su id interno. */
+export function etiquetaTolva(id: number | null): { texto: string; titulo: string } | null {
+  if (id == null) return null
+  const t = byId[id]
+  if (t) {
+    if (t.tipo === "tanque") return { texto: `Tanque ${t.plano}`, titulo: `Tanque ${t.plano} (id interno ${t.id})` }
+    return { texto: `T${t.plano}`, titulo: `Tolva ${t.plano} (id interno ${t.id})` }
+  }
+  if ((IDS_RETIRADOS as readonly number[]).includes(id)) {
+    return { texto: "Retirada", titulo: `Tolva retirada (id interno ${id})` }
+  }
+  return { texto: "Desconocida", titulo: `Tolva desconocida (id interno ${id})` }
+}
+
+/**
+ * Tolvas cuyo material está contenido en el de la carga. Si ninguna coincide
+ * (o no hay material), todas las tolvas con nivel. Nunca el tanque.
+ */
+export function tolvasParaMaterial(material: string): Tolva[] {
+  const m = (material ?? "").toLowerCase()
+  const coinciden = m ? TOLVAS_CON_NIVEL.filter(t => t.material && m.includes(t.material.toLowerCase())) : []
+  return coinciden.length > 0 ? coinciden : TOLVAS_CON_NIVEL
+}
+
+/** Columnas de estado_tolvas: tolva_1 … tolva_20. */
+export const COLUMNAS_ESTADO_TOLVAS = Array.from({ length: 20 }, (_, i) => `tolva_${i + 1}`)
+
+/**
+ * INSERT … SELECT que copia la última fila de estado_tolvas con
+ * `tolva_<id> - $1`. Lanza si el id no es asignable.
+ */
+export function sqlDescuento(id: number): string {
+  if (!esTolvaAsignable(id)) throw new Error(`Tolva no válida: ${id}`)
+  const col = `tolva_${id}`
+  const seleccion = COLUMNAS_ESTADO_TOLVAS.map(c => (c === col ? `${c} - $1` : c)).join(", ")
+  return `INSERT INTO estado_tolvas (${COLUMNAS_ESTADO_TOLVAS.join(", ")}, observaciones)
+       SELECT ${seleccion}, observaciones
+       FROM estado_tolvas
+       ORDER BY id DESC
+       LIMIT 1
+       RETURNING id`
+}
 
 export const EMPRESA_COLORS: Record<"HV" | "EC", string> = {
   HV: "bg-blue-500/15 text-blue-700 ring-blue-400/40",

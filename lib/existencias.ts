@@ -1,5 +1,5 @@
 import pool, { query } from "@/lib/db"
-import { TOLVAS } from "@/lib/tolvas"
+import { sqlDescuento } from "@/lib/tolvas"
 
 /**
  * Existencias de material por tolva (tabla `estado_tolvas`).
@@ -8,10 +8,6 @@ import { TOLVAS } from "@/lib/tolvas"
  * la de mayor `id`. No se ordena por `actualizado_en` porque hay filas con
  * horas en zonas distintas (UTC y Colombia) y eso elegía una fila vieja.
  */
-
-// Todas las columnas de la tabla (tolva_1 … tolva_19). Al agregar una fila se
-// copian todas, aunque alguna tolva ya no esté en el catálogo (ej. la 15).
-const COLUMNAS_TOLVA = Array.from({ length: 19 }, (_, i) => `tolva_${i + 1}`)
 
 // Clave fija del candado para que dos descuentos simultáneos no lean la misma fila
 const CANDADO_EXISTENCIAS = 82470301
@@ -36,23 +32,12 @@ export async function leerExistencias() {
  * defecto (hora de Colombia). Devuelve el id de la fila nueva.
  */
 export async function descontarExistencia(tolva: number, cantidad: number) {
-  const col = `tolva_${tolva}`
-  if (!TOLVAS.some(t => t.id === tolva)) throw new Error(`Tolva no válida: ${tolva}`)
-
-  const seleccion = COLUMNAS_TOLVA.map(c => (c === col ? `${c} - $1` : c)).join(", ")
+  const sql = sqlDescuento(tolva) // lanza si la tolva no es asignable
   const client = await pool.connect()
   try {
     await client.query("BEGIN")
     await client.query("SELECT pg_advisory_xact_lock($1)", [CANDADO_EXISTENCIAS])
-    const res = await client.query(
-      `INSERT INTO estado_tolvas (${COLUMNAS_TOLVA.join(", ")}, observaciones)
-       SELECT ${seleccion}, observaciones
-       FROM estado_tolvas
-       ORDER BY id DESC
-       LIMIT 1
-       RETURNING id`,
-      [cantidad]
-    )
+    const res = await client.query(sql, [cantidad])
     await client.query("COMMIT")
     return (res.rows[0]?.id as number | undefined) ?? null
   } catch (err) {

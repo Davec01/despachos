@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TOLVAS, EMPRESA_COLORS } from "@/lib/tolvas"
+import { tolvasParaMaterial, etiquetaTolva, EMPRESA_COLORS } from "@/lib/tolvas"
 import type { Camion, EstadoCarga } from "@/lib/visitante"
 
 export type { TruckStatus } from "@/lib/visitante"
@@ -209,7 +209,7 @@ export function TruckQueueCard({
                     <span className="rounded px-2 py-0.5 font-medium bg-blue-500/10 text-blue-700 tabular-nums">{m.cantidad} m³</span>
                   )}
                   {m.tolva != null ? (
-                    <span className="rounded-full px-2 py-0.5 font-semibold bg-[#e9eef1] text-accent">T{m.tolva}</span>
+                    <span title={etiquetaTolva(m.tolva)?.titulo} className="rounded-full px-2 py-0.5 font-semibold bg-[#e9eef1] text-accent">{etiquetaTolva(m.tolva)?.texto}</span>
                   ) : m.estado !== "cargada" && (
                     <span className="rounded-full px-2 py-0.5 font-semibold bg-destructive/10 text-destructive ring-1 ring-destructive/30">Sin tolva</span>
                   )}
@@ -340,10 +340,7 @@ function TolvaSelector({
 }) {
   // Solo tolvas cuyo material coincide con el que se va a cargar.
   // Si no hay material o ninguna tolva coincide, se muestran todas.
-  const coinciden = material
-    ? TOLVAS.filter(t => t.material && material.toLowerCase().includes(t.material.toLowerCase()))
-    : []
-  const tolvas = coinciden.length > 0 ? coinciden : TOLVAS
+  const tolvas = tolvasParaMaterial(material)
 
   return (
     <div className="pl-10 border-t border-border pt-2">
@@ -352,7 +349,7 @@ function TolvaSelector({
       </p>
       <div className="border rounded-md overflow-hidden">
         <div className="grid grid-cols-5 text-xs font-semibold text-muted-foreground bg-muted/60 px-2 py-1">
-          <span>N°</span>
+          <span>N° plano</span>
           <span>Vol.</span>
           <span>Material</span>
           <span>Estado</span>
@@ -372,7 +369,7 @@ function TolvaSelector({
                   elegida ? "bg-amber-500 text-white font-semibold" : "hover:bg-muted"
                 }`}
               >
-                <span className="font-bold">T{t.id}</span>
+                <span className="font-bold">{etiquetaTolva(t.id)?.texto}</span>
                 <span>{t.volumen}</span>
                 <span className="truncate pr-1">{t.material || "—"}</span>
                 <span className={existencia === 0 && !elegida ? "text-destructive" : ""}>

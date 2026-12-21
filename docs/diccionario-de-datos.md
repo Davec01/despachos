@@ -85,10 +85,10 @@ Columna **App** = qué hace esta app con el campo: **Lee** (lo muestra o lo usa)
 |---|---|---|---|
 | `tipo_material` | texto | Material que viene a llevar. Valores vistos: `Arena pega`, `Arena revoque`, `Arena gruesa`, `Arena concreto alta resistencia`, `Arena concreto media resistencia`, `Recebo`, `Arenilla`. **Si está vacío, el registro no aparece en despacho.** También filtra qué tolvas se ofrecen. | Lee / Escribe al registrar |
 | `cantidad_m3` | numeric (m³) | Cantidad de material a cargar. Al **Iniciar Carga** se descuenta de la existencia de la tolva. | Lee / Escribe al registrar |
-| `tolva` | integer (1–19) | Tolva de la que se carga. **Obligatoria para Iniciar Carga**; el servidor rechaza números que no estén en el catálogo. | Lee / Escribe (asignar tolva) |
+| `tolva` | integer | **Id interno** de la tolva de la que se carga (no el número del plano; ver § 4). **Obligatoria para Iniciar Carga**; el servidor rechaza los ids no asignables (11 y 15 retirados, 21 tanque, cualquier otro). | Lee / Escribe (asignar tolva) |
 | `tipo_material2` | texto | **Segundo material** (opcional). Si tiene valor, la volqueta hace 2 cargas. Lo llena el formulario de portería. | Lee |
 | `cantidad_m3_2` | numeric (m³) | Cantidad del segundo material. Al **Iniciar Carga 2** se descuenta de la existencia de `tolva2`. | Lee |
-| `tolva2` | integer | Tolva del segundo material. **Obligatoria para Iniciar Carga 2**. Columna agregada el 23 nov 2026. | Lee / Escribe (asignar tolva) |
+| `tolva2` | integer | Id interno de la tolva del segundo material. **Obligatoria para Iniciar Carga 2**. Columna agregada el 23 nov 2026. | Lee / Escribe (asignar tolva) |
 
 ### Horas
 
@@ -123,7 +123,7 @@ Inventario de material por tolva. La tabla es un **historial**: cada cambio agre
 | Campo | Tipo | Significado | App |
 |---|---|---|---|
 | `id` | integer, autonumérico | Identificador del registro. El mayor es el vigente. | Lee |
-| `tolva_1` … `tolva_19` | numeric (m³) | Existencia de material en cada tolva en ese momento. Puede quedar negativa si se carga más de lo que hay. | Lee / Escribe |
+| `tolva_1` … `tolva_20` | numeric (m³) | Existencia de material en cada tolva (por **id interno**) en ese momento. La app copia las 20 columnas en cada fila nueva; `tolva_20` es `NULL` hasta que tolvas_hv la escribe. Puede quedar negativa si se carga más de lo que hay. | Lee / Escribe |
 | `actualizado_en` | timestamp sin zona | Momento del registro, en **hora de Colombia** (valor por defecto). No se usa para elegir la fila vigente. | Lee |
 | `observaciones` | text | Notas por tolva en JSON, ej. `{"11":"bajo nivel"}` (clave = número de tolva). | Copia |
 
@@ -139,10 +139,12 @@ No está en la base; vive en el código.
 
 | Campo | Significado |
 |---|---|
-| `id` | Número de tolva (1–19). Corresponde a la columna `tolva_<id>` de `estado_tolvas` y a los campos `visitantes.tolva` y `visitantes.tolva2`. **La tolva 15 se retiró** (26 nov 2026): no aparece ni se puede asignar, pero su columna sigue en la tabla. La 12 se retiró el 23 nov y se volvió a habilitar el 26 nov. |
-| `volumen` | Capacidad total de la tolva en m³. Se usa para la barra de llenado en "Existencias en tolvas". |
-| `material` | Material que guarda la tolva (`Revoque`, `Pega`, `Recebo`, `Gruesa` o vacío). El selector de tolva solo ofrece las que coinciden con el `tipo_material` de la volqueta; si ninguna coincide, ofrece todas. |
+| `id` | **Id interno**. Corresponde a la columna `tolva_<id>` de `estado_tolvas` y a los campos `visitantes.tolva` y `visitantes.tolva2`. No cambia. **Ids 11 y 15 retirados**: no aparecen ni se pueden asignar (un despacho guardado con ellos se muestra «Retirada»), pero sus columnas siguen en la tabla. |
+| `plano` | Número del plano 02/12/26: lo que ve el operario («T5»). Mapeo plano→id: 1→1, 2→2, 3→3, 4→4, 5→10, 6→9, 7→8, 8→7, 9→6, 10→5, 11→16, 12→17, 13→14, 14→13, 15→12, 16→20, 17→18, 18→19, 19→21. |
+| `volumen` | Capacidad total de la tolva en m³ (`null` en el tanque). Se usa para la barra de llenado en "Existencias en tolvas". |
+| `material` | Material que guarda la tolva (`Revoque`, `Pega`, `Recebo`, `Gruesa` o vacío). El selector de tolva solo ofrece las que coinciden con el `tipo_material` de la volqueta; si ninguna coincide, ofrece las 18 tolvas con nivel. |
 | `empresa` | Empresa dueña de la tolva: `HV` (Hato Viejo) o `EC` (CAFETAL). |
+| `tipo` | `tolva` o `tanque`. El **tanque** (plano 19, id 21) está en el catálogo pero **no se despacha**: no se ofrece, no es asignable y no descuenta existencias. |
 
 ---
 

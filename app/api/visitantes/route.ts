@@ -3,6 +3,7 @@ import { query } from "@/lib/db"
 import { SOLO_HOY_SQL } from "@/lib/today"
 import { indexarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
+import { esTolvaAsignable } from "@/lib/tolvas"
 import { COLUMNAS_DESPACHO, filaACamion } from "@/lib/visitante"
 
 // Siempre leer de la base, nunca servir una respuesta en caché
@@ -32,6 +33,10 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
     const { plateNumber, driverName, destination, material, cantidad_m3, tolva } = body
+
+    if (tolva != null && !esTolvaAsignable(tolva)) {
+      return NextResponse.json({ error: "Tolva no válida" }, { status: 400 })
+    }
 
     const result = await query(
       `INSERT INTO visitantes (placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva, tipo_visitante)

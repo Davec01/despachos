@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Plus } from "lucide-react"
-import { TOLVAS, EMPRESA_COLORS } from "@/lib/tolvas"
+import { TOLVAS_CON_NIVEL, EMPRESA_COLORS } from "@/lib/tolvas"
 
 interface RegisterTruckFormProps {
   onRegister: (truck: {
@@ -126,14 +126,14 @@ export function RegisterTruckForm({ onRegister, tolvaStock }: RegisterTruckFormP
               <div className="border rounded-md p-3">
                 {/* Cabecera de la tabla */}
                 <div className="grid grid-cols-5 text-xs font-semibold text-muted-foreground mb-2 px-1">
-                  <span>N° Tolva</span>
+                  <span>N° plano</span>
                   <span className="text-right">Volumen</span>
                   <span className="text-center">Material</span>
                   <span className="text-center">Estado</span>
                   <span className="text-center">Empresa</span>
                 </div>
                 <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
-                  {TOLVAS.map((t) => {
+                  {TOLVAS_CON_NIVEL.map((t) => {
                     const existencia = tolvaStock?.[t.id]
                     return (
                       <button
@@ -146,7 +146,7 @@ export function RegisterTruckForm({ onRegister, tolvaStock }: RegisterTruckFormP
                             : "hover:bg-muted"
                         }`}
                       >
-                        <span className="font-bold">Tolva {t.id}</span>
+                        <span className="font-bold">Tolva {t.plano}</span>
                         <span className="text-right">{t.volumen} m³</span>
                         <span className="text-center">{t.material || "—"}</span>
                         <span className={`text-center ${existencia === 0 && tolva !== t.id ? "text-destructive" : ""}`}>

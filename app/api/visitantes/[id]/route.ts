@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server"
 import { query } from "@/lib/db"
-import { TOLVAS } from "@/lib/tolvas"
+import { esTolvaAsignable } from "@/lib/tolvas"
 import { descontarExistencia } from "@/lib/existencias"
 import { actualizarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
 import { COLUMNAS_DESPACHO, HORAS_MATERIAL, estadoProceso, filaACamion, tieneMaterial2 } from "@/lib/visitante"
-
-function esTolvaValida(t: unknown): t is number {
-  return typeof t === "number" && TOLVAS.some(x => x.id === t)
-}
 
 const error = (mensaje: string, status = 400) => NextResponse.json({ error: mensaje }, { status })
 
@@ -67,7 +63,7 @@ export async function PATCH(
 
     // Tolva del material 1
     if (action === "set_tolva") {
-      if (!esTolvaValida(tolva)) return error("Tolva no válida")
+      if (!esTolvaAsignable(tolva)) return error("Tolva no válida")
       await query(`UPDATE visitantes SET tolva = $1 WHERE id = $2`, [tolva, id])
       await actualizarEnElastic(id, { tolva })
       return responderConCamion(id)
@@ -76,7 +72,7 @@ export async function PATCH(
     // Tolva del material 2
     if (action === "set_tolva2") {
       if (!tieneMaterial2(fila)) return error("Esta volqueta no tiene un segundo material")
-      if (!esTolvaValida(tolva)) return error("Tolva no válida")
+      if (!esTolvaAsignable(tolva)) return error("Tolva no válida")
       await query(`UPDATE visitantes SET tolva2 = $1 WHERE id = $2`, [tolva, id])
       await actualizarEnElastic(id, { tolva2: tolva })
       return responderConCamion(id)
@@ -100,7 +96,7 @@ export async function PATCH(
       const nombre = String((material === 2 ? fila.tipo_material2 : fila.tipo_material) ?? "")
 
       const tolvaCarga = tolvaRaw != null ? Number(tolvaRaw) : null
-      if (!esTolvaValida(tolvaCarga)) {
+      if (!esTolvaAsignable(tolvaCarga)) {
         return error(
           estado.totalCargas === 2
             ? `Debe seleccionar la tolva de ${nombre || `el material ${material}`} antes de iniciar la carga`

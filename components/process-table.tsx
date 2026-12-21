@@ -3,6 +3,7 @@
 import type { TruckStatus } from "@/components/truck-queue-card"
 import { STAGES, STAGE_INDEX } from "@/lib/stages"
 import { ListOrdered } from "lucide-react"
+import { etiquetaTolva } from "@/lib/tolvas"
 import { PlateTag, StagePill } from "@/components/truck-tags"
 
 export interface ProcessRow {
@@ -110,8 +111,8 @@ export function ProcessTable({ rows, filter, onClearFilter, loading }: ProcessTa
                       <div className="flex flex-col items-start gap-1">
                         {materialesDe(r).map(m =>
                           m.tolva != null ? (
-                            <span key={m.n} className="inline-block rounded bg-[#e9eef1] px-2 py-0.5 text-xs font-bold text-accent">
-                              T{m.tolva}
+                            <span key={m.n} title={etiquetaTolva(m.tolva)?.titulo} className="inline-block rounded bg-[#e9eef1] px-2 py-0.5 text-xs font-bold text-accent">
+                              {etiquetaTolva(m.tolva)?.texto}
                             </span>
                           ) : (
                             <span key={m.n} className="text-xs text-destructive">Sin tolva</span>
