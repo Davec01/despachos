@@ -55,21 +55,23 @@ test("byPlano coincide con el mapeo (plano 5 = id 10)", () => {
   for (const [plano, id] of Object.entries(MAPEO)) assert.equal(byPlano[plano].id, id);
 });
 
-test("tolvasParaMaterial devuelve ids del mapeo y nunca el tanque", () => {
+test("tolvasParaMaterial: el tanque solo para Gruesa, tampoco en el respaldo (R23, R29)", () => {
   const ids = new Set(Object.values(MAPEO));
-  for (const mat of ["Arena revoque", "Arena gruesa", "Arena pega", "Recebo", "Otro", ""]) {
+  for (const mat of ["Arena revoque", "Arena gruesa", "Arena pega", "Recebo", "Arenilla", "Concreto", "Otro", ""]) {
     const r = tolvasParaMaterial(mat);
     assert.ok(r.length > 0);
-    for (const t of r) { assert.ok(ids.has(t.id)); assert.notEqual(t.id, 21); }
+    for (const t of r) assert.ok(ids.has(t.id));
+    if (!mat.toLowerCase().includes("gruesa")) assert.ok(!r.some(t => t.plano === 19), mat);
   }
-  assert.deepEqual(tolvasParaMaterial("Arena gruesa").map(t => t.plano), [11, 12]);
-  assert.equal(tolvasParaMaterial("Otro").length, 18);
-  assert.deepEqual(tolvasParaMaterial("Otro").map(t => t.id), TOLVAS_CON_NIVEL.map(t => t.id));
+  assert.deepEqual(tolvasParaMaterial("Arena gruesa").map(t => t.plano), [11, 12, 19]);
+  assert.deepEqual(tolvasParaMaterial("Arenilla").map(t => t.plano), Array.from({ length: 18 }, (_, i) => i + 1));
+  assert.equal(tolvasParaMaterial("Concreto").length, 18);
+  assert.deepEqual(tolvasParaMaterial("Otro").map(t => t.id), TOLVAS_CON_NIVEL.filter(t => t.id !== 21).map(t => t.id));
 });
 
 test("esTolvaAsignable", () => {
-  for (const id of [1,2,3,4,5,6,7,8,9,10,12,13,14,16,17,18,19,20]) assert.equal(esTolvaAsignable(id), true, String(id));
-  for (const id of [11, 15, 21, 0, 22, "5", null, undefined]) assert.equal(esTolvaAsignable(id), false, String(id));
+  for (const id of [1,2,3,4,5,6,7,8,9,10,12,13,14,16,17,18,19,20,21]) assert.equal(esTolvaAsignable(id), true, String(id));
+  for (const id of [11, 15, 0, 22, "5", null, undefined]) assert.equal(esTolvaAsignable(id), false, String(id));
 });
 
 test("etiquetaTolva", () => {
@@ -85,21 +87,24 @@ test("etiquetaTolva", () => {
 test("sqlDescuento", () => {
   const sql = sqlDescuento(10);
   assert.ok(sql.includes("tolva_10 - $1"));
-  assert.equal(COLUMNAS_ESTADO_TOLVAS.length, 20);
+  assert.equal(COLUMNAS_ESTADO_TOLVAS.length, 21);
   const [insert, select] = sql.split("SELECT");
-  for (let i = 1; i <= 20; i++) {
+  for (let i = 1; i <= 21; i++) {
     assert.ok(insert.includes(`tolva_${i}`), `INSERT tolva_${i}`);
     assert.ok(select.includes(`tolva_${i}`), `SELECT tolva_${i}`);
   }
   assert.ok(insert.includes("observaciones") && select.includes("observaciones"));
   assert.ok(!select.includes("tolva_10,"), "la columna descontada va con la resta");
-  assert.throws(() => sqlDescuento(21));
+  assert.throws(() => sqlDescuento(22));
+  const t21 = sqlDescuento(21);
+  assert.ok(t21.includes("tolva_21 - $1") && t21.includes("tolva_1,") && t21.includes("tolva_20,"));
+  assert.ok(sql.split("SELECT")[1].includes("tolva_21,"), "sqlDescuento(10) copia tolva_21");
   assert.throws(() => sqlDescuento(11));
   assert.throws(() => sqlDescuento(15));
 });
 
-test("TOLVAS_CON_NIVEL: 18, sin el tanque, en orden de plano", () => {
-  assert.equal(TOLVAS_CON_NIVEL.length, 18);
-  assert.ok(!TOLVAS_CON_NIVEL.some(t => t.id === 21));
-  assert.deepEqual(TOLVAS_CON_NIVEL.map(t => t.plano), Array.from({ length: 18 }, (_, i) => i + 1));
+test("TOLVAS_CON_NIVEL: 19, con el tanque, en orden de plano", () => {
+  assert.equal(TOLVAS_CON_NIVEL.length, 19);
+  assert.ok(TOLVAS_CON_NIVEL.some(t => t.id === 21));
+  assert.deepEqual(TOLVAS_CON_NIVEL.map(t => t.plano), Array.from({ length: 19 }, (_, i) => i + 1));
 });

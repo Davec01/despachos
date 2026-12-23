@@ -6,7 +6,7 @@ export interface Tolva {
   /** N° del plano 02/12/26: lo que ve el operario. */
   plano: number
   tipo: TipoTolva
-  /** null = tanque (sin nivel). */
+  /** m³; null = sin nivel (hoy todas tienen: el tanque 19 tiene 240). */
   volumen: number | null
   material: string
   empresa: "HV" | "EC"
@@ -15,8 +15,7 @@ export interface Tolva {
 /**
  * Catálogo del plano 02/12/26, ordenado por número de plano. Los ids 11 y 15
  * están retirados (ver IDS_RETIRADOS); sus columnas siguen en estado_tolvas.
- * El tanque (plano 19, id 21) no se despacha: está en el catálogo pero no es
- * asignable.
+ * El tanque (plano 19, id 21, 240 m³, solo Gruesa) es asignable desde la feature 150.
  */
 export const TOLVAS: Tolva[] = [
   { plano: 1,  id: 1,  tipo: "tolva",  volumen: 80.3,  material: "Revoque", empresa: "HV" },
@@ -37,7 +36,7 @@ export const TOLVAS: Tolva[] = [
   { plano: 16, id: 20, tipo: "tolva",  volumen: 75,    material: "Revoque", empresa: "HV" },
   { plano: 17, id: 18, tipo: "tolva",  volumen: 88.8,  material: "Pega",    empresa: "HV" },
   { plano: 18, id: 19, tipo: "tolva",  volumen: 86.9,  material: "Revoque", empresa: "HV" },
-  { plano: 19, id: 21, tipo: "tanque", volumen: null,  material: "Gruesa",  empresa: "HV" },
+  { plano: 19, id: 21, tipo: "tanque", volumen: 240,   material: "Gruesa",  empresa: "HV" },
 ]
 
 export const IDS_RETIRADOS = [11, 15] as const
@@ -47,10 +46,10 @@ export const byPlano: Record<number, Tolva> = Object.fromEntries(TOLVAS.map(t =>
 
 export const tieneNivel = (t: Tolva): t is Tolva & { volumen: number } => t.volumen != null
 
-/** Tolvas con nivel (18, sin el tanque), en orden de plano. */
+/** Tolvas con nivel (19, con el tanque), en orden de plano. */
 export const TOLVAS_CON_NIVEL = TOLVAS.filter(tieneNivel)
 
-/** Un id se puede asignar a un despacho si es una tolva con nivel (no 11, 15 ni 21). */
+/** Un id se puede asignar a un despacho si es una tolva con nivel (no 11 ni 15; el tanque 21 sí). */
 export function esTolvaAsignable(id: unknown): id is number {
   return typeof id === "number" && TOLVAS_CON_NIVEL.some(t => t.id === id)
 }
@@ -71,16 +70,17 @@ export function etiquetaTolva(id: number | null): { texto: string; titulo: strin
 
 /**
  * Tolvas cuyo material está contenido en el de la carga. Si ninguna coincide
- * (o no hay material), todas las tolvas con nivel. Nunca el tanque.
+ * (o no hay material), todas las tolvas con nivel salvo el tanque (solo para
+ * cargas de Gruesa, feature 150 R29).
  */
 export function tolvasParaMaterial(material: string): Tolva[] {
   const m = (material ?? "").toLowerCase()
   const coinciden = m ? TOLVAS_CON_NIVEL.filter(t => t.material && m.includes(t.material.toLowerCase())) : []
-  return coinciden.length > 0 ? coinciden : TOLVAS_CON_NIVEL
+  return coinciden.length > 0 ? coinciden : TOLVAS_CON_NIVEL.filter(t => t.tipo !== "tanque")
 }
 
-/** Columnas de estado_tolvas: tolva_1 … tolva_20. */
-export const COLUMNAS_ESTADO_TOLVAS = Array.from({ length: 20 }, (_, i) => `tolva_${i + 1}`)
+/** Columnas de estado_tolvas: tolva_1 … tolva_21 (tolva_21 = tanque 19). */
+export const COLUMNAS_ESTADO_TOLVAS = Array.from({ length: 21 }, (_, i) => `tolva_${i + 1}`)
 
 /**
  * INSERT … SELECT que copia la última fila de estado_tolvas con
