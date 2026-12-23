@@ -30,7 +30,8 @@ El estado de una volqueta **no se guarda en un campo propio**: se deduce de qué
 
 - **Despachados hoy** = volquetas en el paso 5.
 - **Volquetas con 2 materiales** (`tipo_material2` lleno): hacen dos cargas y siguen en el paso 2 hasta terminar ambas. En espera, el operador **toca el material que quiere cargar primero**; luego se carga el que falta. Cada carga exige la tolva de su material y descuenta su cantidad de esa tolva. Las horas son **por material, no por orden**: `hora_entrada_despacho`/`hora_salida_despacho` siempre son del material 1 (`tipo_material`) y `hora_entrada_despacho2`/`hora_salida_despacho2` del material 2, aunque este se haya cargado primero. El orden se deduce de cuál empezó antes. El servidor rechaza **Iniciar Encarpado** si falta una carga. Lógica en [`lib/visitante.ts`](../lib/visitante.ts).
-- La app solo muestra registros **de hoy** (00:00 a 23:59, hora de Colombia) y **con `tipo_material`**: los ingresos sin material (personas, visitantes) no son volquetas para despacho.
+- **Destino** (`destino`, lo elige portería): `Tolvas`, `Trituradora` o `Tanques de recuperación`. Los tres siguen los mismos pasos, pero Trituradora y Tanques **no llevan tolva ni descuentan existencias**. Las volquetas sin destino siguen el proceso con tolva. Lógica en [`lib/destinos.ts`](../lib/destinos.ts).
+- La app solo muestra registros **de hoy** (00:00 a 23:59, hora de Colombia) y **con `tipo_material`**, salvo las de Trituradora y Tanques, que aparecen aunque no tengan material. Los demás ingresos sin material (personas, visitantes) no son volquetas para despacho.
 
 ---
 
@@ -83,6 +84,7 @@ Columna **App** = qué hace esta app con el campo: **Lee** (lo muestra o lo usa)
 
 | Campo | Tipo | Significado | App |
 |---|---|---|---|
+| `destino` | texto | Lugar de la planta al que portería envía la volqueta: `Tolvas`, `Trituradora` o `Tanques de recuperación`. Vacío si no se eligió. No es el destino del material (`municipio`). Columna agregada el 23 dic 2026. | Lee |
 | `tipo_material` | texto | Material que viene a llevar. Valores vistos: `Arena pega`, `Arena revoque`, `Arena gruesa`, `Arena concreto alta resistencia`, `Arena concreto media resistencia`, `Recebo`, `Arenilla`. **Si está vacío, el registro no aparece en despacho.** También filtra qué tolvas se ofrecen. | Lee / Escribe al registrar |
 | `cantidad_m3` | numeric (m³) | Cantidad de material a cargar. Al **Iniciar Carga** se descuenta de la existencia de la tolva. | Lee / Escribe al registrar |
 | `tolva` | integer | **Id interno** de la tolva de la que se carga (no el número del plano; ver § 4). **Obligatoria para Iniciar Carga**; el servidor rechaza los ids no asignables (11 y 15 retirados, 21 tanque, cualquier otro). | Lee / Escribe (asignar tolva) |
@@ -187,7 +189,8 @@ Si Elastic falla, el error queda en el log y el despacho sigue funcionando: la b
 | `plateNumber` | `placa` | |
 | `driverName` | `nombre_completo` | |
 | `arrivalTime` | `hora_entrada` | Solo `HH:MM`. Si falta, se calcula desde `creado_en` en hora de Colombia. |
-| `destination` | `municipio` | |
+| `destination` | `municipio` | A dónde se lleva el material. |
+| `destino` | `destino` | Lugar de la planta; `null` si no se eligió. |
 | `material` | `tipo_material` | |
 | `cantidad_m3`, `tolva`, `alto`, `ancho`, `largo`, `muerto`, `capacidad` | igual nombre | Números o `null`. |
 | `status` | horas de etapa | Ver la sección 1. |

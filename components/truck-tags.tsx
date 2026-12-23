@@ -1,5 +1,6 @@
 import type { TruckStatus } from "@/components/truck-queue-card"
 import { STAGES, STAGE_INDEX } from "@/lib/stages"
+import type { Destino } from "@/lib/destinos"
 
 /** Placa con estilo de matrícula. */
 export function PlateTag({ plate, size = "sm" }: { plate: string; size?: "sm" | "lg" }) {
@@ -10,6 +11,19 @@ export function PlateTag({ plate, size = "sm" }: { plate: string; size?: "sm" | 
       }`}
     >
       {plate}
+    </span>
+  )
+}
+
+/** Lugar de la planta al que va la volqueta. */
+export function DestinoTag({ destino }: { destino: Destino | null }) {
+  return (
+    <span
+      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        destino ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {destino ?? "Sin destino"}
     </span>
   )
 }

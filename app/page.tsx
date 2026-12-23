@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { DispatchHeader } from "@/components/dispatch-header"
 import { ProcessPipeline } from "@/components/process-pipeline"
+import { DestinationPanel, coincideDestino, type FiltroDestino } from "@/components/destination-panel"
 import { ProcessTable } from "@/components/process-table"
 import { DaySummary } from "@/components/day-summary"
 import { STAGES } from "@/lib/stages"
@@ -43,6 +44,7 @@ export default function DispatchPage() {
   const [tolvaStock, setTolvaStock] = useState<Record<number, number>>({})
   const [tab, setTab] = useState("queue")
   const [stageFilter, setStageFilter] = useState<TruckStatus | null>(null)
+  const [destinoFilter, setDestinoFilter] = useState<FiltroDestino | null>(null)
 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -236,7 +238,10 @@ export default function DispatchPage() {
     }
   }
 
-  const filteredTrucks = trucks.filter(truck =>
+  // El destino elegido filtra las etapas y las pestañas; el resumen del día cuenta todo
+  const destinoTrucks = destinoFilter ? trucks.filter(t => coincideDestino(t, destinoFilter)) : trucks
+
+  const filteredTrucks = destinoTrucks.filter(truck =>
     truck.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
     truck.driverName.toLowerCase().includes(searchQuery.toLowerCase())
   )
@@ -257,7 +262,7 @@ export default function DispatchPage() {
     : filteredTrucks
 
   const stageCounts = Object.fromEntries(
-    STAGES.map(s => [s.status, trucks.filter(t => t.status === s.status).length])
+    STAGES.map(s => [s.status, destinoTrucks.filter(t => t.status === s.status).length])
   ) as Record<TruckStatus, number>
 
   const dispatchedToday = trucks.filter(t => t.status === "encarpado")
@@ -271,6 +276,10 @@ export default function DispatchPage() {
     setStageFilter(prev => (prev === status ? null : status))
     setTab("queue")
   }
+
+  // Clic en un destino: muestra solo sus volquetas; otro clic quita el filtro
+  const handleSelectDestino = (destino: FiltroDestino) =>
+    setDestinoFilter(prev => (prev === destino ? null : destino))
 
   return (
     <div className="min-h-screen bg-background">
@@ -311,6 +320,10 @@ export default function DispatchPage() {
             </div>
             <RegisterTruckForm onRegister={handleRegister} tolvaStock={tolvaStock} />
           </div>
+        </div>
+
+        <div className="mb-4">
+          <DestinationPanel trucks={trucks} selected={destinoFilter} onSelect={handleSelectDestino} />
         </div>
 
         <div className="mb-6">

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Clock, Truck, User, MapPin, CheckCircle2, Play, MoreVertical, ShieldCheck } from "lucide-react"
-import { PlateTag, StagePill } from "@/components/truck-tags"
+import { DestinoTag, PlateTag, StagePill } from "@/components/truck-tags"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { tolvasParaMaterial, etiquetaTolva, EMPRESA_COLORS } from "@/lib/tolvas"
+import { usaTolva } from "@/lib/destinos"
 import type { Camion, EstadoCarga } from "@/lib/visitante"
 
 export type { TruckStatus } from "@/lib/visitante"
@@ -68,6 +69,8 @@ export function TruckQueueCard({
   const [elegido, setElegido] = useState<1 | 2>(1)
   const { status, totalCargas, cargaActual, cargando, materialEnCurso, materialSiguiente } = truck
   const dosCargas = totalCargas === 2
+  // Trituradora y Tanques siguen los mismos pasos, pero sin tolva
+  const conTolva = usaTolva(truck.destino)
   const deDos = (n: number) => (dosCargas ? ` (${n} de 2)` : "")
   const eligiendoOrden = dosCargas && status === "waiting" && !readOnly
   const hasDims = [truck.alto, truck.ancho, truck.largo, truck.muerto, truck.capacidad].some(v => v != null)
@@ -90,7 +93,7 @@ export function TruckQueueCard({
   const sufijoMaterial = dosCargas && mat ? ` · ${mat.nombre}` : ""
 
   const selector =
-    mat && mat.onSetTolva && (status === "waiting" || status === "loading")
+    conTolva && mat && mat.onSetTolva && (status === "waiting" || status === "loading")
       ? {
           titulo: dosCargas ? `Tolva de ${mat.nombre}` : "Asignar tolva",
           material: mat.nombre,
@@ -117,6 +120,7 @@ export function TruckQueueCard({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap flex-1">
+            <DestinoTag destino={truck.destino} />
             <StagePill status={status} />
             {dosCargas && (status === "waiting" || status === "loading") && (
               <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
@@ -208,7 +212,7 @@ export function TruckQueueCard({
                   {m.cantidad != null && (
                     <span className="rounded px-2 py-0.5 font-medium bg-blue-500/10 text-blue-700 tabular-nums">{m.cantidad} m³</span>
                   )}
-                  {m.tolva != null ? (
+                  {!conTolva ? null : m.tolva != null ? (
                     <span title={etiquetaTolva(m.tolva)?.titulo} className="rounded-full px-2 py-0.5 font-semibold bg-[#e9eef1] text-accent">{etiquetaTolva(m.tolva)?.texto}</span>
                   ) : m.estado !== "cargada" && (
                     <span className="rounded-full px-2 py-0.5 font-semibold bg-destructive/10 text-destructive ring-1 ring-destructive/30">Sin tolva</span>
@@ -263,13 +267,13 @@ export function TruckQueueCard({
                 <Button
                   size="sm"
                   onClick={() => onStartLoading?.(mat.n)}
-                  disabled={mat.tolva == null}
+                  disabled={conTolva && mat.tolva == null}
                   className="h-10 w-full bg-primary hover:bg-primary/90 font-semibold text-primary-foreground disabled:opacity-50"
                 >
                   <Play className="h-4 w-4 mr-1.5" />
                   Iniciar Carga{sufijoMaterial}{deDos(cargaActual)}
                 </Button>
-                {mat.tolva == null && (
+                {conTolva && mat.tolva == null && (
                   <p className="mt-1.5 text-xs font-medium text-destructive">
                     Seleccione {dosCargas ? `la tolva de ${mat.nombre}` : "una tolva"} abajo para poder iniciar la carga
                   </p>

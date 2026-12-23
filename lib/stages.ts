@@ -15,7 +15,7 @@ export interface Stage {
 /** Etapas del proceso, en orden. */
 export const STAGES: Stage[] = [
   { status: "waiting",    label: "En espera",  hint: "en cola",      color: "#a38c69", soft: "#f1ebdf", fg: "#0c3246" },
-  { status: "loading",    label: "Cargando",   hint: "en tolva",     color: "#ff8000", soft: "#ffefdc", fg: "#0c3246" },
+  { status: "loading",    label: "Cargando",   hint: "en carga",     color: "#ff8000", soft: "#ffefdc", fg: "#0c3246" },
   { status: "dispatched", label: "Cargado",    hint: "por encarpar", color: "#87b441", soft: "#edf4e2", fg: "#0c3246" },
   { status: "encarpando", label: "Encarpando", hint: "en patio",     color: "#e0a32e", soft: "#fbf1dc", fg: "#0c3246" },
   { status: "encarpado",  label: "Despachado", hint: "hoy",          color: "#0c3246", soft: "#e3e9ed", fg: "#ffffff" },

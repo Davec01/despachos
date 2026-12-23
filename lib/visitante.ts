@@ -6,11 +6,13 @@
  * completar las 2 cargas antes de pasar al encarpado.
  */
 
+import { aDestino } from "@/lib/destinos"
+
 export type TruckStatus = "waiting" | "loading" | "dispatched" | "encarpando" | "encarpado"
 
 /** Columnas que necesita el despacho (sin fotos, que son pesadas). */
 export const COLUMNAS_DESPACHO = `
-  id, placa, nombre_completo, municipio, tipo_material, cantidad_m3, tolva,
+  id, placa, nombre_completo, municipio, destino, tipo_material, cantidad_m3, tolva,
   tipo_material2, cantidad_m3_2, tolva2,
   alto, ancho, largo, muerto, capacidad, hora_entrada, creado_en,
   hora_entrada_despacho, hora_salida_despacho,
@@ -118,6 +120,8 @@ export function filaACamion(row: Fila) {
     driverName: (row.nombre_completo as string) ?? "",
     arrivalTime: horaLlegada,
     destination: (row.municipio as string) ?? "",
+    /** Lugar de la planta al que la envió portería (null = sin definir) */
+    destino: aDestino(row.destino),
     material: (row.tipo_material as string) ?? "",
     cantidad_m3: num(row.cantidad_m3),
     tolva: num(row.tolva),

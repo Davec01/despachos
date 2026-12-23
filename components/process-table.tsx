@@ -4,13 +4,15 @@ import type { TruckStatus } from "@/components/truck-queue-card"
 import { STAGES, STAGE_INDEX } from "@/lib/stages"
 import { ListOrdered } from "lucide-react"
 import { etiquetaTolva } from "@/lib/tolvas"
-import { PlateTag, StagePill } from "@/components/truck-tags"
+import { DestinoTag, PlateTag, StagePill } from "@/components/truck-tags"
+import { usaTolva, type Destino } from "@/lib/destinos"
 
 export interface ProcessRow {
   id: string
   plateNumber: string
   driverName: string
   destination: string
+  destino: Destino | null
   material: string
   cantidad_m3: number | null
   tolva: number | null
@@ -75,7 +77,7 @@ export function ProcessTable({ rows, filter, onClearFilter, loading }: ProcessTa
             <thead>
               <tr className="bg-[#faf8f4] text-left text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                 <th className="px-5 py-2.5 font-semibold">#</th>
-                <th className="px-3 py-2.5 font-semibold">Placa</th>
+                <th className="px-3 py-2.5 font-semibold">Placa / Destino</th>
                 <th className="px-3 py-2.5 font-semibold">Conductor</th>
                 <th className="px-3 py-2.5 font-semibold">Material</th>
                 <th className="px-3 py-2.5 font-semibold">Tolva</th>
@@ -90,7 +92,12 @@ export function ProcessTable({ rows, filter, onClearFilter, loading }: ProcessTa
                 return (
                   <tr key={r.id} className="border-t border-border/50 hover:bg-[#faf8f4]">
                     <td className="px-5 py-3.5 tabular-nums text-muted-foreground">{i + 1}</td>
-                    <td className="px-3 py-3.5"><PlateTag plate={r.plateNumber} /></td>
+                    <td className="px-3 py-3.5">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <PlateTag plate={r.plateNumber} />
+                        <DestinoTag destino={r.destino} />
+                      </div>
+                    </td>
                     <td className="px-3 py-3.5">
                       <div className="font-semibold">{r.driverName}</div>
                       <div className="text-xs text-muted-foreground">{r.destination}</div>
@@ -109,7 +116,9 @@ export function ProcessTable({ rows, filter, onClearFilter, loading }: ProcessTa
                     </td>
                     <td className="px-3 py-3.5">
                       <div className="flex flex-col items-start gap-1">
-                        {materialesDe(r).map(m =>
+                        {!usaTolva(r.destino) ? (
+                          <span className="text-xs text-muted-foreground">No aplica</span>
+                        ) : materialesDe(r).map(m =>
                           m.tolva != null ? (
                             <span key={m.n} title={etiquetaTolva(m.tolva)?.titulo} className="inline-block rounded bg-[#e9eef1] px-2 py-0.5 text-xs font-bold text-accent">
                               {etiquetaTolva(m.tolva)?.texto}

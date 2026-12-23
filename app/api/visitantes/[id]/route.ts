@@ -4,6 +4,7 @@ import { esTolvaAsignable } from "@/lib/tolvas"
 import { descontarExistencia } from "@/lib/existencias"
 import { actualizarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
+import { aDestino, usaTolva } from "@/lib/destinos"
 import { COLUMNAS_DESPACHO, HORAS_MATERIAL, estadoProceso, filaACamion, tieneMaterial2 } from "@/lib/visitante"
 
 const error = (mensaje: string, status = 400) => NextResponse.json({ error: mensaje }, { status })
@@ -49,6 +50,8 @@ export async function PATCH(
     const fila = await leerFila(id)
     if (!fila) return error("Volqueta no encontrada", 404)
     const estado = estadoProceso(fila)
+    const destino = aDestino(fila.destino)
+    const conTolva = usaTolva(destino)
 
     // Cancelar turno: sale del despacho pero el registro se conserva en la base
     if (action === "cancel") {
@@ -60,6 +63,10 @@ export async function PATCH(
     }
 
     if (fila.hora_cancelacion) return error("El turno de esta volqueta fue cancelado")
+
+    if ((action === "set_tolva" || action === "set_tolva2") && !conTolva) {
+      return error(`Las volquetas que van para ${destino} no llevan tolva`)
+    }
 
     // Tolva del material 1
     if (action === "set_tolva") {
@@ -89,6 +96,14 @@ export async function PATCH(
         material = estado.materialSiguiente
       } else {
         return error("No hay una carga pendiente por iniciar")
+      }
+
+      // Trituradora y Tanques: no cargan de una tolva, así que no se descuenta nada
+      if (!conTolva) {
+        if (!(await marcarEtapa(id, HORAS_MATERIAL[material].entrada))) {
+          return error("La carga ya fue iniciada", 409)
+        }
+        return responderConCamion(id)
       }
 
       const tolvaRaw = material === 2 ? fila.tolva2 : fila.tolva

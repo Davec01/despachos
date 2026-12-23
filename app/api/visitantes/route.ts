@@ -5,6 +5,7 @@ import { indexarEnElastic } from "@/lib/elastic"
 import { ahoraColombia } from "@/lib/hora-colombia"
 import { esTolvaAsignable } from "@/lib/tolvas"
 import { COLUMNAS_DESPACHO, filaACamion } from "@/lib/visitante"
+import { DESTINOS_SIN_TOLVA } from "@/lib/destinos"
 
 // Siempre leer de la base, nunca servir una respuesta en caché
 export const dynamic = "force-dynamic"
@@ -16,11 +17,11 @@ export async function GET() {
       SELECT ${COLUMNAS_DESPACHO}
       FROM visitantes
       WHERE ${SOLO_HOY_SQL}
-        AND tipo_material IS NOT NULL
-        AND tipo_material <> ''
+        -- Trituradora y Tanques se muestran aunque portería no haya puesto el material
+        AND (COALESCE(tipo_material, '') <> '' OR destino = ANY($1::text[]))
         AND hora_cancelacion IS NULL  -- turnos cancelados no se muestran (siguen en la base)
       ORDER BY creado_en ASC
-    `)
+    `, [DESTINOS_SIN_TOLVA])
     return NextResponse.json(result.rows.map(filaACamion))
   } catch (error) {
     console.error("GET /api/visitantes error:", error)
