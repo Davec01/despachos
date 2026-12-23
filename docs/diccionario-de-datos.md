@@ -146,7 +146,7 @@ No está en la base; vive en el código.
 | `volumen` | Capacidad total de la tolva en m³ (el tanque 19 tiene 240). Se usa para la barra de llenado en "Existencias en tolvas". |
 | `material` | Material que guarda la tolva (`Revoque`, `Pega`, `Recebo`, `Gruesa` o vacío). El selector de tolva solo ofrece las que coinciden con el `tipo_material` de la volqueta; si ninguna coincide, ofrece las 18 tolvas (nunca el tanque 19, solo para Gruesa). |
 | `empresa` | Empresa dueña de la tolva: `HV` (Hato Viejo) o `EC` (CAFETAL). |
-| `tipo` | `tolva` o `tanque`. El **tanque** (plano 19, id 21, 240 m³, Gruesa) se despacha como una tolva: es asignable solo para cargas de Gruesa y descuenta en `tolva_21`; se muestra como «Tanque 19». |
+| `tipo` | `tolva` o `tanque`. El **tanque** (plano 19, id 21, 240 m³, Gruesa) se despacha como una tolva (pero el formulario de registro no lo ofrece, solo el selector de la tarjeta): es asignable solo para cargas de Gruesa y descuenta en `tolva_21`; se muestra como «Tanque 19». |
 
 ---
 

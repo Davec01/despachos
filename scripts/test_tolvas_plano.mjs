@@ -29,7 +29,7 @@ async function cargarTs(rel) {
 const M = await cargarTs("lib/tolvas.ts");
 const {
   TOLVAS, TOLVAS_CON_NIVEL, byId, byPlano, IDS_RETIRADOS, esTolvaAsignable,
-  etiquetaTolva, tolvasParaMaterial, sqlDescuento, COLUMNAS_ESTADO_TOLVAS,
+  etiquetaTolva, tolvasParaMaterial, sqlDescuento, COLUMNAS_ESTADO_TOLVAS, TOLVAS_PARA_REGISTRO,
 } = M;
 const PDF = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/tolvas-plano-021226.json"), "utf8"));
 const MAPEO = Object.fromEntries(PDF.map(([plano, id]) => [plano, id]));
@@ -67,6 +67,12 @@ test("tolvasParaMaterial: el tanque solo para Gruesa, tampoco en el respaldo (R2
   assert.deepEqual(tolvasParaMaterial("Arenilla").map(t => t.plano), Array.from({ length: 18 }, (_, i) => i + 1));
   assert.equal(tolvasParaMaterial("Concreto").length, 18);
   assert.deepEqual(tolvasParaMaterial("Otro").map(t => t.id), TOLVAS_CON_NIVEL.filter(t => t.id !== 21).map(t => t.id));
+});
+
+test("el formulario de registro no ofrece el tanque 19 (R30)", () => {
+  assert.equal(TOLVAS_PARA_REGISTRO.length, 18);
+  assert.ok(!TOLVAS_PARA_REGISTRO.some(t => t.id === 21 || t.plano === 19));
+  assert.deepEqual(TOLVAS_PARA_REGISTRO.map(t => t.plano), Array.from({ length: 18 }, (_, i) => i + 1));
 });
 
 test("esTolvaAsignable", () => {

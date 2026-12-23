@@ -49,6 +49,9 @@ export const tieneNivel = (t: Tolva): t is Tolva & { volumen: number } => t.volu
 /** Tolvas con nivel (19, con el tanque), en orden de plano. */
 export const TOLVAS_CON_NIVEL = TOLVAS.filter(tieneNivel)
 
+/** Tolvas que ofrece el formulario de registro (sin material aún): sin el tanque 19 (R30). */
+export const TOLVAS_PARA_REGISTRO = TOLVAS_CON_NIVEL.filter(t => t.tipo !== "tanque")
+
 /** Un id se puede asignar a un despacho si es una tolva con nivel (no 11 ni 15; el tanque 21 sí). */
 export function esTolvaAsignable(id: unknown): id is number {
   return typeof id === "number" && TOLVAS_CON_NIVEL.some(t => t.id === id)
